@@ -1,0 +1,15 @@
+{
+  "paper_id": "dawn_noise",
+  "demo": true,
+  "claims": [
+    {
+      "claim": "同一段录音里，较响的车流声让人更晚听到鸟鸣。",
+      "sample_n": 30,
+      "effect_size": "最吵组中位反应晚 12 秒",
+      "evidence_type": "回放校准",
+      "scope": "30 名听音员，每组 10 人",
+      "page": 1,
+      "verbatim_quote": "With the loudest traffic, the median response lagged the quietest mix by twelve seconds."
+    }
+  ]
+}

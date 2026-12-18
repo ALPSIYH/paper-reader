@@ -1,0 +1,15 @@
+{
+  "paper_id": "dawn_dim",
+  "demo": true,
+  "claims": [
+    {
+      "claim": "送货时间不变时，调暗路灯使首次录到鸟鸣的时间略有推迟。",
+      "sample_n": 8,
+      "effect_size": "调暗后平均晚 2 分钟",
+      "evidence_type": "随机交叉试验",
+      "scope": "8 条街道，两周轮换",
+      "page": 1,
+      "verbatim_quote": "With dimmer lamps the first song arrived two minutes later on average."
+    }
+  ]
+}

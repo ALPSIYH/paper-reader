@@ -1,0 +1,21 @@
+{
+  "paper_id": "dawn_dim",
+  "title": "A Week of Dimmer Lights",
+  "title_zh": "路灯调暗的那一周",
+  "authors": "Soren Vale",
+  "year": 2025,
+  "type": "article",
+  "journal": "Dawn Notes · 虚构演示",
+  "tags": [
+    "城市生态",
+    "清晨鸟鸣"
+  ],
+  "method_tags": [
+    "随机交叉试验"
+  ],
+  "abstract": {
+    "en": "Eight streets take turns dimming their lights. Comparing each street with itself separates a change in lighting from a change of location.",
+    "zh": "八条街道轮流调暗路灯。比较同一条街道在两种亮度下的鸟鸣时间，可以排除街道本身的固定差异。"
+  },
+  "demo": true
+}

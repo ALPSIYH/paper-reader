@@ -1,0 +1,21 @@
+{
+  "paper_id": "dawn_noise",
+  "title": "The Song Beneath the Traffic",
+  "title_zh": "淹没在车流里的第一声",
+  "authors": "Anya Reed",
+  "year": 2024,
+  "type": "article",
+  "journal": "Dawn Notes · 虚构演示",
+  "tags": [
+    "城市生态",
+    "清晨鸟鸣"
+  ],
+  "method_tags": [
+    "回放校准"
+  ],
+  "abstract": {
+    "en": "Identical birdsong is mixed with three levels of traffic noise. Missed first notes delay detection even when birdsong starts at the same time.",
+    "zh": "将同一段鸟鸣与三种强度的车流声混合。即使鸟鸣同时开始，漏听开头几声也会使记录时间推迟。"
+  },
+  "demo": true
+}

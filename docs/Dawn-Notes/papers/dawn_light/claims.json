@@ -1,0 +1,15 @@
+{
+  "paper_id": "dawn_light",
+  "demo": true,
+  "claims": [
+    {
+      "claim": "较亮的街道更早录到乌鸫初啼，照明与车流的影响仍难分开。",
+      "sample_n": 12,
+      "effect_size": "亮街平均早 8 分钟",
+      "evidence_type": "配对观察",
+      "scope": "6 对街道，10 个无雨清晨",
+      "page": 2,
+      "verbatim_quote": "Across the six pairs, the first recorded song came eight minutes earlier on the brighter streets."
+    }
+  ]
+}

@@ -39,3 +39,8 @@ node_modules/
 tts_config.json
 Paper_Library/
 PaperReader-Open-Sync/
+
+# Original, fictional articles used in the Mac walkthrough.
+!docs/Dawn-Notes/papers/dawn_light/pdfs/original.pdf
+!docs/Dawn-Notes/papers/dawn_dim/pdfs/original.pdf
+!docs/Dawn-Notes/papers/dawn_noise/pdfs/original.pdf

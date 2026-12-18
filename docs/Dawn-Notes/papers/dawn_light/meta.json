@@ -1,0 +1,21 @@
+{
+  "paper_id": "dawn_light",
+  "title": "Before the First Tram",
+  "title_zh": "第一班电车之前",
+  "authors": "Mira Alder",
+  "year": 2026,
+  "type": "article",
+  "journal": "Dawn Notes · 虚构演示",
+  "tags": [
+    "城市生态",
+    "清晨鸟鸣"
+  ],
+  "method_tags": [
+    "配对观察"
+  ],
+  "abstract": {
+    "en": "Six pairs of streets differ in both lighting and traffic. The first recorded song comes eight minutes earlier on the brighter streets.",
+    "zh": "六对街道的照明和车流都有差异。较亮街道上录到的第一声鸟鸣平均早了八分钟。"
+  },
+  "demo": true
+}

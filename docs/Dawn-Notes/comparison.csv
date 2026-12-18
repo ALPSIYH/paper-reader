@@ -1,0 +1,4 @@
+﻿id,title,authors,year,sample_n,evidence_types,effect_sizes,scopes
+"dawn_dim","A Week of Dimmer Lights","Soren Vale","2025","8","随机交叉试验","调暗后平均晚 2 分钟（第 1 页）","8 条街道，两周轮换"
+"dawn_light","Before the First Tram","Mira Alder","2026","12","配对观察","亮街平均早 8 分钟（第 2 页）","6 对街道，10 个无雨清晨"
+"dawn_noise","The Song Beneath the Traffic","Anya Reed","2024","30","回放校准","最吵组中位反应晚 12 秒（第 1 页）","30 名听音员，每组 10 人"
