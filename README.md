@@ -4,7 +4,7 @@
 <p align="center">macOS　·　iOS　·　iPadOS　　|　　Swift　·　MIT</p>
 <p align="center"><a href="https://github.com/ALPSIYH/paper-reader/releases/tag/v1.3.3">获取源码 1.3.3</a>　·　<a href="https://github.com/ALPSIYH/paper-reader/releases/download/v1.3.3/Dawn-Notes.zip">下载演示书库</a>　·　<a href="macnative/ReaderGuide.txt">Mac 使用说明</a>　·　<a href="docs/Development.md">编译与测试</a>　·　<a href="docs/English.md">English</a></p>
 
-凌晨 4:52，电车库外的乌鸫唱了起来。运河对岸的录音机到了 5:00 才录到第一声。**这就能写成「路灯让鸟早唱了八分钟」吗？**
+亮街上，录音机在 4:52 捕捉到第一声鸟鸣。运河对岸是 5:00。**能说路灯让鸟早唱了八分钟吗？**
 
 ![Mac 双语阅读。左边是同一主题的三篇文献，中间是逐段对照的原文和译文，右边是带原句的笔记。](docs/screens/mac-notes.png)
 
