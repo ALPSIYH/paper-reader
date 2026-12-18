@@ -1,0 +1,3 @@
+From the first-page text of an academic article (layout blocks plus page headers/footers and PDF metadata), extract bibliographic metadata.
+Output JSON: {"title": "...", "subtitle": "", "authors": ["Full Name", ...], "year": "YYYY", "journal": "Journal Name", "volume": "", "issue": "", "pages": "", "doi": ""}.
+title: the article title exactly once, with proper capitalization (do not repeat it). year: the publication year of the article (not download or access dates). journal: only when this is a journal article; for a book, a book chapter, a report or a working paper use "" (never put a book title, publisher or page range there). Use "" when unknown.

@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "generator": "tools/sync_shared_resources.py",
+  "sources": {
+    "v2dev/pdf_import.py": "2f92e3b96c2fb084820a7b63f1f36937bb4553306f56c1558d46b4f2a4e124ee",
+    "v2dev/pdf_numbers.py": "f3e09bb19353c0a7d0e73b04f405a5338018fd86fb8db553319fd3d28a9476f5",
+    "v2dev/paperlib.py": "496aaa0dd19497273d9dcad5e5819bb4e69bac0566b98d154b3b0a7def564e1e",
+    "v2dev/reader-core.js": "c3eb89bb4c900f9da92e266a0483319dd5092beae344155619c9bbb308904171"
+  },
+  "prompts": {
+    "pdf_import.GLOSSARY_SYSTEM": {
+      "file": "prompts/pdf_import.GLOSSARY_SYSTEM.txt",
+      "source": "v2dev/pdf_import.py",
+      "symbol": "GLOSSARY_SYSTEM",
+      "lines": [
+        771,
+        773
+      ],
+      "sha256": "1b92338e65c993878a7daf414c3c1a0f7c345ef34b6d1906385585c57633d650"
+    },
+    "pdf_import.META_SYSTEM": {
+      "file": "prompts/pdf_import.META_SYSTEM.txt",
+      "source": "v2dev/pdf_import.py",
+      "symbol": "META_SYSTEM",
+      "lines": [
+        723,
+        725
+      ],
+      "sha256": "038bdbec2a8b23f609080a16b5d279c9e049054195e09e3590cba260f6fa9757"
+    },
+    "pdf_import.POLISH_SYSTEM": {
+      "file": "prompts/pdf_import.POLISH_SYSTEM.txt",
+      "source": "v2dev/pdf_import.py",
+      "symbol": "POLISH_SYSTEM",
+      "lines": [
+        844,
+        847
+      ],
+      "sha256": "1da7713ca27090c5e9d87e755985475fbf040e2b00579b2d92a353f1fe82d547"
+    },
+    "pdf_import.REPAIR_SYSTEM": {
+      "file": "prompts/pdf_import.REPAIR_SYSTEM.txt",
+      "source": "v2dev/pdf_import.py",
+      "symbol": "REPAIR_SYSTEM",
+      "lines": [
+        379,
+        398
+      ],
+      "sha256": "a21da10ebb3a15f1dfd37e1dddd2c003664405e7f8c77c93224147d4f035ea86"
+    },
+    "pdf_import.STYLE": {
+      "file": "prompts/pdf_import.STYLE.txt",
+      "source": "v2dev/pdf_import.py",
+      "symbol": "STYLE",
+      "lines": [
+        741,
+        758
+      ],
+      "sha256": "aaae853ea68428c0a83963ff2ae5b22e25a665244134be89a86c58194cd0ca41"
+    },
+    "pdf_import.TRANSLATE_SYSTEM": {
+      "file": "prompts/pdf_import.TRANSLATE_SYSTEM.txt",
+      "source": "v2dev/pdf_import.py",
+      "symbol": "TRANSLATE_SYSTEM",
+      "lines": [
+        775,
+        780
+      ],
+      "sha256": "10294b5dcbe4efa4f5230eedb9ccb0a780968abc0acb1dee61a9f850001e2398"
+    },
+    "pdf_numbers.NUMFIX_SYSTEM": {
+      "file": "prompts/pdf_numbers.NUMFIX_SYSTEM.txt",
+      "source": "v2dev/pdf_numbers.py",
+      "symbol": "NUMFIX_SYSTEM",
+      "lines": [
+        173,
+        185
+      ],
+      "sha256": "e478a4f273cf34553f1ec2ccfa8d671f005f27459e4b13b56982d73b0e5713ba"
+    }
+  },
+  "files": {
+    "library_types.json": "326c1daed5e32b19d857d90cc0a0d5284dacdeac00798ad6a18313db77b6cbf4",
+    "prompts/pdf_import.GLOSSARY_SYSTEM.txt": "1b92338e65c993878a7daf414c3c1a0f7c345ef34b6d1906385585c57633d650",
+    "prompts/pdf_import.META_SYSTEM.txt": "038bdbec2a8b23f609080a16b5d279c9e049054195e09e3590cba260f6fa9757",
+    "prompts/pdf_import.POLISH_SYSTEM.txt": "1da7713ca27090c5e9d87e755985475fbf040e2b00579b2d92a353f1fe82d547",
+    "prompts/pdf_import.REPAIR_SYSTEM.txt": "a21da10ebb3a15f1dfd37e1dddd2c003664405e7f8c77c93224147d4f035ea86",
+    "prompts/pdf_import.STYLE.txt": "aaae853ea68428c0a83963ff2ae5b22e25a665244134be89a86c58194cd0ca41",
+    "prompts/pdf_import.TRANSLATE_SYSTEM.txt": "10294b5dcbe4efa4f5230eedb9ccb0a780968abc0acb1dee61a9f850001e2398",
+    "prompts/pdf_numbers.NUMFIX_SYSTEM.txt": "e478a4f273cf34553f1ec2ccfa8d671f005f27459e4b13b56982d73b0e5713ba",
+    "reading.json": "b1d86fa8ecd7bfdb8d4891867b22ffc170d166acd2b427740703261c1b309a69",
+    "translation.json": "762f138b34099e7e00261c738e245cf4aa81cc15cf0d55356fbedf86588f27ba"
+  }
+}

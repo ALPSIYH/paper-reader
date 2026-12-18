@@ -1,0 +1,13 @@
+{
+  "journal_article": "期刊论文",
+  "article": "论文",
+  "book_chapter": "书章",
+  "book": "专著",
+  "fragment": "片段",
+  "supplement": "补充材料",
+  "expression-of-concern": "关注声明",
+  "working_paper": "工作论文",
+  "thesis": "学位论文",
+  "report": "报告",
+  "untyped": "未分类"
+}

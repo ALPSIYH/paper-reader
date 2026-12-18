@@ -1,0 +1,14 @@
+{
+  "PARSER_REV": 6,
+  "DEFAULT_RULES": {
+    "skipMode": "cite",
+    "skipUrls": true,
+    "figMode": "note",
+    "skipMeta": true,
+    "skipRefs": true
+  },
+  "FAMILY_GROUP_CHARS": {
+    "plus": 600,
+    "qwen3": 600
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "source": "macnative/Fonts/",
+  "fonts": [
+    {
+      "name": "SourceHanSerifCN-Regular.otf",
+      "bytes": 11626108,
+      "sha256": "3754ea669c530e2473354f8f6d9f79680a44d7e26ec7d00eeabee4a7e0753c5d"
+    },
+    {
+      "name": "SourceHanSerifCN-Medium.otf",
+      "bytes": 11734704,
+      "sha256": "f7906890686d17e122980efd2d6097d1caefed76312994baeaf220819e818f3a"
+    },
+    {
+      "name": "SourceHanSerifCN-Bold.otf",
+      "bytes": 12094680,
+      "sha256": "4ee555ae58b3d22f6a95c2c494f2c36b7cccfc1d2224635f6461a03756f0e3c1"
+    }
+  ],
+  "total_font_bytes": 35455492
+}

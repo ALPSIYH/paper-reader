@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src paper-asset: data:; font-src reader-font:; style-src 'unsafe-inline'; script-src 'unsafe-inline';">
+<style>
+:root { color-scheme:light dark; --fg:CanvasText; --muted:GrayText; --bg:Canvas; --line:GrayText; --accent:AccentColor; --fs-article:17px; --lh-article:1.7; --sans:-apple-system,sans-serif; --serif:-apple-system,sans-serif; }
+*{box-sizing:border-box}html{background:var(--bg);color:var(--fg);-webkit-text-size-adjust:100%;scroll-padding-top:24px}
+body{margin:0;font:var(--fs-article)/var(--lh-article) var(--serif);overflow-wrap:anywhere}
+.reader-latin{font-family:var(--reading-latin,-apple-system,sans-serif);text-align:start}
+.reader-cjk{font-family:var(--reading-cjk,-apple-system,sans-serif);font-weight:normal;text-align:justify}
+h1.reader-cjk,h2.reader-cjk,h3.reader-cjk,h4.reader-cjk,h1 .reader-cjk,h2 .reader-cjk,h3 .reader-cjk,h4 .reader-cjk,strong .reader-cjk,.reader-cjk strong{font-family:var(--reading-cjk-bold,-apple-system,sans-serif)}
+article{max-width:800px;margin:auto;padding:24px 22px 48px}h1,h2,h3,h4{line-height:1.45;font-weight:650;letter-spacing:-.025em;scroll-margin-top:24px}
+h1,h2,h3,h4{display:flex;flex-direction:column}h1 .sep,h2 .sep,h3 .sep,h4 .sep{display:none}h1 .s,h2 .s,h3 .s,h4 .s{display:block}h2 .reader-latin,h3 .reader-latin,h4 .reader-latin{order:0;font-size:.75em;color:var(--muted)}h1 .reader-cjk,h2 .reader-cjk,h3 .reader-cjk,h4 .reader-cjk{order:1}.journal{text-transform:uppercase;font:600 .7em var(--sans);color:var(--muted);letter-spacing:.04em}.authors{color:var(--muted);font:.83em var(--sans)}
+h1{font-size:1.647058824em;font-family:var(--sans);margin:0 0 1.2em}h2{font-size:1.32em;margin-top:2em}h3{font-size:1.15em;margin-top:1.7em}
+p{margin:1em 0;text-align:justify}blockquote{margin:1.2em 0;border-left:3px solid var(--accent);padding:0 0 0 16px}blockquote p{margin:.6em 0}
+img{max-width:100%;height:auto;display:block;margin:18px auto}img.failed{min-height:48px;border:1px dashed var(--line)}
+a{color:var(--accent)}.lbl{font-size:.75em;color:var(--muted);letter-spacing:.04em}.skip,.off{color:var(--muted)}
+.s.off[data-skip-kind="lang"]{color:inherit}.display-hidden,[data-display-hidden="true"]{display:none!important}
+table{display:block;overflow-x:auto;border-collapse:collapse;font-size:.85em;margin:1.5em 0}th,td{border:1px solid var(--line);padding:7px 10px;min-width:60px}
+pre{overflow:auto;font-size:.8em;padding:12px;background:color-mix(in srgb,var(--line) 40%,transparent);border-radius:10px}code{font-family:ui-monospace,monospace}
+hr{border:0;border-top:1px solid var(--line);margin:2em 0}.s.cur{background:var(--hl);border-radius:3px}
+[data-b]{position:relative}.narrated-block::before{content:"";position:absolute;inset:0 auto 0 -12px;width:3px;background:var(--accent)}
+::highlight(reader-user){background:var(--user-hl)}
+.s.cur::highlight(reader-user){background:transparent;text-decoration:underline;text-decoration-color:#b58500}
+.reader-page{display:flex!important;justify-content:flex-end!important;width:max-content;max-width:100%;margin-left:auto;font-size:.7em;color:var(--muted);text-decoration:none}.overview-missing{font-size:.85em;color:var(--muted);margin-bottom:0}#reader-overview-action .reader-regeneration{margin-top:0}
+.numeric-notice,.reader-regeneration{display:block;background:none;border:0;color:var(--accent);font:inherit;font-size:.8em;min-height:44px;padding:8px 0;text-align:start}.numeric-notice{color:#bd6100}.reader-regeneration{margin-top:28px}
+[hidden]{display:none!important}.reader-generation-state{margin-top:28px;font-size:.85em;color:var(--muted)}.reader-generation-state p{margin-bottom:8px}.reader-generation-state progress{width:100%;accent-color:var(--accent)}.reader-generation-state .reader-regeneration{margin-top:0}
+.translation-card{border-inline-start:2px solid var(--line);padding:8px 14px;margin:12px 0;font-size:.94em}
+.translation-card button{font:inherit;color:var(--accent);background:none;border:0;min-height:44px;padding:8px}
+a[href*="#page="],sup a,sup.fn[role="button"]{display:inline-flex;min-height:44px;min-width:44px;align-items:center;justify-content:center}
+@media(prefers-contrast:more){.s.cur{outline:1px solid var(--accent)}.narrated-block::before{width:4px}}
+.fig-note,.tbl-note{font-size:.83em;color:var(--muted)}.sep{padding:0 .3em;color:var(--muted)}li{padding-left:2px}
+#status{padding:50px 24px;color:var(--muted);text-align:center}.image-note{font-size:.8em;color:var(--muted)}
+#display-note{padding:12px 22px;color:var(--muted);font-size:.85em}
+</style></head><body><div id="status">正在打开阅读稿…</div><article id="content"></article></body></html>

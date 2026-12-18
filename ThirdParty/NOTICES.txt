@@ -1,0 +1,12 @@
+Open Chinese Convert (OpenCC)
+https://github.com/BYVoid/OpenCC/tree/ver.1.4.2/data/dictionary
+OpenCC contributors. Apache License 2.0. See OpenCC.LICENSE.txt.
+The mappings in FilesSimplified.swift are derived from OpenCC 1.4.2.
+The dictionaries were exported, converted to Swift string tables and
+reduced to the selected mapping for each entry. No OpenCC binary is included.
+
+Source Han Serif CN
+https://github.com/adobe-fonts/source-han-serif/tree/7889f11bf31170b5d092a083b357c8c8130f89e0/SubsetOTF/CN
+Copyright 2017-2022 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
+Regular, Medium and Bold are redistributed unmodified under the SIL Open
+Font License 1.1. See SourceHanSerif.LICENSE.txt.
