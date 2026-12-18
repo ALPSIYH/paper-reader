@@ -1,74 +1,65 @@
 <p align="center"><img src="ios/Design/AppIcon-SI.png" width="70" alt=""></p>
 <h1 align="center">Paper Reader · 文献阅读器</h1>
-<p align="center"><strong>从一句话找到原图，把几篇论文放到同一张表里。</strong></p>
+<p align="center"><strong>一款用于整理文献、建立研究计划、翻译和阅读论文的开源工具。</strong></p>
 <p align="center">macOS　·　iOS　·　iPadOS　　|　　Swift　·　MIT</p>
 <p align="center"><a href="https://github.com/ALPSIYH/paper-reader/releases/tag/v1.3.3">获取源码 1.3.3</a>　·　<a href="https://github.com/ALPSIYH/paper-reader/releases/download/v1.3.3/Dawn-Notes.zip">下载演示书库</a>　·　<a href="macnative/ReaderGuide.txt">Mac 使用说明</a>　·　<a href="docs/Development.md">编译与测试</a>　·　<a href="docs/English.md">English</a></p>
 
-亮街上，录音机在 4:52 捕捉到第一声鸟鸣。运河对岸是 5:00。**能说路灯让鸟早唱了八分钟吗？**
+- **文献整理**　导入 PDF，按主题和项目归类，用年份、标签和研究方法筛选文献。
+- **研究计划**　新建项目，写下研究计划，关联文献主题，设置目标期刊并记录进展。
+- **翻译与阅读**　将英文论文译成中文，逐段对照原文和译文。阅读时可以高亮、记笔记、查看原始 PDF 或选句朗读。
+- **文献汇整**　按主题生成文献综述，用对照表比较各篇的样本量、证据类型和结果，支持导出 CSV。
 
-![Mac 双语阅读。左边是同一主题的三篇文献，中间是逐段对照的原文和译文，右边是带原句的笔记。](docs/screens/mac-notes.png)
+![Mac 版左侧是同一主题的文献，中间是中英对照稿，右侧是与原文关联的笔记。](docs/screens/mac-notes.png)
 
-<p align="center"><sub>Mac 实际界面 · 《第一班电车之前》等三篇文章、数据和笔记均为虚构演示。</sub></p>
+<p align="center"><sub>Mac 版 · 主题文献、双语阅读稿与笔记。截图使用虚构文献和示例记录。</sub></p>
 
-## 这八分钟是怎么算出来的？
+## 主题与项目
 
-在双语稿里标出「早八分钟录到」，点页边的 **p. 2**，直接回到 PDF 的图 1。六对街道的差值从 5 到 11 分钟不等。再往下读一句，送货车也更早开进了亮街。
+用「主题」收集讨论同一问题的论文。一个研究项目可以关联多个主题。你可以在项目的「备忘与计划」中写下研究安排，在「进展记录」里按日期记录完成的工作。
 
-![Mac 阅读器打开第二页，图 1 逐一列出六对街道的差值，虚线标出平均八分钟。](docs/screens/mac-figure.png)
+生成综述时，模型读取书库里已有的摘要、要点和论断。对照表的基础列取自各篇的论断记录。只导入 PDF 时，需要先准备这些资料。
 
 <details>
-<summary><strong>看双语稿里的原句和页码</strong></summary>
+<summary><strong>演示书库 · 查看三篇文献的对照表与原始图表</strong></summary>
 
-![第二节的页边标有 p. 2，原句被高亮，右边记着对同一条街调暗路灯的追问。](docs/screens/mac-eight.png)
+[演示书库](docs/Dawn-Notes)包含三篇虚构论文、双语稿和手工整理的论断记录。在主题页点「对照表」，可以查看各篇的样本量、证据类型、效应量和适用范围。[查看导出的 CSV](docs/Dawn-Notes/comparison.csv)
 
-页码来自阅读稿和 PDF 的对应关系。没有页码标记时，也可以按 ⌘2 打开 PDF，按 ⌘1 回到文字。
+![Mac 主题对照表](docs/screens/mac-compare.png)
+
+阅读稿带有页码标记时，点页边的页码可以回到 PDF 对应页。以《第一班电车之前》为例，点 **p. 2** 即可查看图 1。[打开示例 PDF](docs/Dawn-Notes/papers/dawn_light/pdfs/original.pdf)
+
+![带页码标记和高亮的双语稿](docs/screens/mac-eight.png)
+
+![Mac 阅读器显示原始 PDF 第 2 页的图表](docs/screens/mac-figure.png)
 
 </details>
 
-## 只改变灯光，结果还一样吗？
-
-第二篇在同一条街上轮换灯光亮度，第三篇把同一段鸟鸣混入不同音量的车流声。把三篇收进同一个主题，点「对照表」，就能并排看样本量、证据类型、结果和适用范围。基础列来自书库已有的论断记录，演示书库已手工备好。
-
 <details>
-<summary><strong>展开三篇对照表 · 8 分钟、2 分钟和 12 秒分别测了什么？</strong></summary>
-
-![Mac 主题对照表展示配对观察、随机交叉试验和录音回放校准，以及各自的效应量与原页。](docs/screens/mac-compare.png)
-
-- **8 分钟**是六对街道之间的平均差距。照明、送货时间都不同。
-- **2 分钟**是另一组街道调暗路灯后，平均晚录到鸟鸣的时间。
-- **12 秒**是听音员按键时间的中位数之差。录音里的鸟在同一时刻开口。
-
-第一篇可以写成「较亮的街道平均早八分钟录到鸟鸣」。三项比较无法把这八分钟拆成灯光和车流各自的贡献。
-
-</details>
-
-[**试读这三篇文章**](docs/Dawn-Notes)　·　[直接看第一篇 PDF](docs/Dawn-Notes/papers/dawn_light/pdfs/original.pdf)　·　[查看导出的 CSV](docs/Dawn-Notes/comparison.csv)
-
-## 下次打开，从哪儿看起？
-
-Mac 的**阅读桌**把最近阅读放在足迹下方。记得是星期三读的？点那天的柱子。只记得当时写过「先开口」？按 ⇧⌘J 搜笔记和高亮，点一条回到原段。拿不定主意读哪篇，就点「抽一篇」。
-
-<details>
-<summary><strong>查看 Mac 阅读桌 · 一周的阅读节奏、打开时段和进度</strong></summary>
+<summary><strong>Mac 阅读桌 · 阅读记录、进度与摘记</strong></summary>
 
 ![Mac 阅读桌的七天活动图、时段钟和阅读进度，使用模拟记录。](docs/screens/mac-desk.png)
 
-足迹只保存在本机，时长按前台活动估算。可以在「阅读节奏」里关闭计时。
+点图表中的日期可查看当天打开的论文。按 ⇧⌘J 搜索笔记和高亮，点搜索结果可回到对应段落。阅读足迹保存在本机，时长按前台活动估算，可在「阅读节奏」里关闭计时。
 
 </details>
 
-## 想从这句话开始听？
-
-在 iPhone 打开阅读稿的「文本」，长按选中一句里的几个字，再点「**从这一句开始朗读**」。只看到选区时，轻点一下选中的文字。在 Mac 上右键点文字，选「从本句开始朗读」。右键点段落里的空白处，选「从本段开始朗读」。
+## iPhone 阅读界面
 
 <p align="center">
-  <img src="docs/screens/iphone-library.png" width="30%" alt="iPhone 上的同一组三篇演示文献">
-  <img src="docs/screens/iphone-text.png" width="30%" alt="《第一班电车之前》的双语正文">
-  <img src="docs/screens/iphone-speech.png" width="30%" alt="选中 blackbird，弹出从这一句开始朗读和高亮所选菜单">
+  <img src="docs/screens/iphone-library.png" width="30%" alt="iPhone 文献库">
+  <img src="docs/screens/iphone-text.png" width="30%" alt="中英逐段对照阅读">
+  <img src="docs/screens/iphone-speech.png" width="30%" alt="选中文字后的朗读和高亮菜单">
 </p>
-<p align="center"><sub>iPhone 模拟器 · 同一组文献，从书库到选句朗读菜单。</sub></p>
+<p align="center"><sub>iPhone 模拟器 · 文献库、双语正文和选句菜单。</sub></p>
 
-**阅读位置和朗读书签分开保存。** 两端连接同一份结构化书库、开启同步且都有对应阅读稿时，可以回到上次读的段落。直接按播放会沿用朗读书签，没有书签时可能从头开始。PDF 只同步页码，选句起读需要切到「文本」。匹配的语音缓存可以复用，缺少的片段可能需要在线合成并计费。
+<details>
+<summary><strong>选句朗读与播放进度</strong></summary>
+
+在 iPhone 的「文本」中长按选字，轻点选区，选择「从这一句开始朗读」。在 Mac 上右键点文字，选择「从本句开始朗读」。右键点段落内的空白处可选择「从本段开始朗读」。
+
+阅读位置和朗读书签分开保存。两端连接同一份结构化书库、开启同步且都有对应阅读稿时，可以回到上次读的段落。PDF 只同步页码。按播放会沿用朗读书签，没有书签时可能从头开始。缺少匹配的语音缓存时，在线合成可能计费。
+
+</details>
 
 ## 第一次试用
 
@@ -121,4 +112,4 @@ Mac 版的付费服务需在「设置 → 通用」为本次运行开启。手�
 
 ---
 
-**同系列**　[SI Journal Rank](https://github.com/ALPSIYH/journal-rank) 在搜索页看期刊分区　·　[Translate DS](https://github.com/ALPSIYH/translate-ds) 在网页上读双语原文
+**同系列**　[SI Journal Rank](https://github.com/ALPSIYH/journal-rank) 根据本地数据标注期刊分区　·　[Translate DS](https://github.com/ALPSIYH/translate-ds) 逐段翻译网页并保留原文

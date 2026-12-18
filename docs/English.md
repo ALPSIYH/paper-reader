@@ -1,71 +1,66 @@
 # Paper Reader
 
-**Follow a sentence back to the original figure. Compare three papers in one table.**
+**An open-source app for organizing papers, planning research, translating articles and reading them in English and Chinese.**
 
-[Source release 1.3.3](https://github.com/ALPSIYH/paper-reader/releases/tag/v1.3.3) · [Download the sample library](https://github.com/ALPSIYH/paper-reader/releases/download/v1.3.3/Dawn-Notes.zip) · [中文](../README.md) · [Build and test](Development.md)
+macOS · iOS · iPadOS · Swift · MIT
 
-A blackbird sang outside a tram depot at 4:52. A recorder across the canal picked up the first song at 5:00. **Can we say that streetlights made the birds sing eight minutes earlier?**
+[Source release 1.3.3](https://github.com/ALPSIYH/paper-reader/releases/tag/v1.3.3) · [Sample library](https://github.com/ALPSIYH/paper-reader/releases/download/v1.3.3/Dawn-Notes.zip) · [中文](../README.md) · [Build and test](Development.md)
 
-![The Mac app shows three papers on the left, the highlighted bilingual passage in the center and notes linked to the text on the right.](screens/mac-notes.png)
+- **Library** — Import PDFs, group papers by topic or project, and filter by year, tag or research method.
+- **Research projects** — Write a research plan, link topics, set a target journal and keep a dated progress log.
+- **Translation and reading** — Translate English papers into Chinese and read each paragraph with its translation. Highlight passages, take notes, open the original PDF or start narration from a sentence.
+- **Literature reviews** — Draft a review by topic, compare samples, methods and findings across papers, and export the table as CSV.
 
-*Paper Reader on macOS. The interface is primarily in Chinese. All three articles, figures and notes are fictional.*
+![Papers in a topic, bilingual text and notes linked to passages in the Mac app.](screens/mac-notes.png)
 
-## Check the eight minutes
+*The interface is primarily in Chinese. Screenshots use fictional papers and sample records.*
 
-In the bilingual manuscript, find *Eight minutes earlier*. Click **p. 2** in the margin to open Figure 1 in the original PDF. The differences across six pairs of streets range from five to eleven minutes. The next line adds a complication. Delivery vans reached the brighter streets earlier, too.
+## Topics and projects
 
-![The original PDF in the Mac app, with a bar for each pair of streets and a line at the mean.](screens/mac-figure.png)
+A topic groups papers about a research question. A project can link several topics and hold a research plan and progress log.
+
+The model drafts reviews from existing abstracts, summary points and claims. Comparison tables use the claims recorded for each paper. If you only have PDFs, prepare those records first.
 
 <details>
-<summary><strong>See the exact passage and its page marker</strong></summary>
+<summary><strong>Sample library · Comparison table and source figures</strong></summary>
 
-![The matching passage with a page marker, highlight and question.](screens/mac-eight.png)
+The [sample library](Dawn-Notes) includes three fictional papers, bilingual manuscripts and hand-written claims. Open **对照表** in a topic to compare sample sizes, study designs, effect sizes and scope. [View the CSV](Dawn-Notes/comparison.csv)
 
-Page links require a manuscript with page markers. You can also switch to the PDF with ⌘2 and back to the text with ⌘1.
+![Mac comparison table](screens/mac-compare.png)
+
+When a manuscript has page markers, click a page number to see the original figure. In *Before the First Tram*, click **p. 2** to open Figure 1. [View the PDF](Dawn-Notes/papers/dawn_light/pdfs/original.pdf)
+
+![The passage with its page marker](screens/mac-eight.png)
+
+![Figure 1 on the second page of the PDF](screens/mac-figure.png)
 
 </details>
 
-What if the lights changed on the *same* street? What if only the noise in a recording changed? Collect the three studies in a topic and open **对照表** to see what each measured.
-
 <details>
-<summary><strong>Compare the papers · Eight minutes, two minutes and twelve seconds</strong></summary>
+<summary><strong>Mac Reading Desk · History, progress and notes</strong></summary>
 
-![Mac comparison table with sample sizes, designs, effect sizes, page references and scope.](screens/mac-compare.png)
+![A week of simulated reading history on the Mac Reading Desk](screens/mac-desk.png)
 
-- **Eight minutes** separated the recordings on paired streets. Traffic and lighting both varied.
-- **Two minutes** was the average delay when researchers dimmed the lamps on a different set of streets.
-- **Twelve seconds** separated median button presses in the loudest and quietest mixes of the same recording.
-
-The first study found an eight-minute gap in *recorded* birdsong. These comparisons cannot tell us how much of that gap came from the lights.
-
-The table reads existing claim records. This sample includes hand-written records for all three papers. A folder of raw PDFs alone will not populate these columns. [View the CSV](Dawn-Notes/comparison.csv)
+Click a date to see the papers you opened that day. Press ⇧⌘J to search highlights and notes and return to a passage. The Reading Desk stores activity history on this device. You can turn off the estimate of time spent reading in the foreground.
 
 </details>
 
-[Explore the three papers](Dawn-Notes) · [Read the original PDF](Dawn-Notes/papers/dawn_light/pdfs/original.pdf) · [Download Dawn Notes](https://github.com/ALPSIYH/paper-reader/releases/download/v1.3.3/Dawn-Notes.zip)
-
-<details>
-<summary><strong>Back at the Mac · Find a paper by the day you opened it</strong></summary>
-
-![A week of simulated reading history on the Mac Reading Desk.](screens/mac-desk.png)
-
-Click a bar to see the papers you opened that day. Press ⇧⌘J to search highlights and notes, then return to the passage you marked. The Reading Desk keeps activity history on this device. Foreground reading time is an estimate and you can turn timing off.
-
-</details>
-
-## Start listening from a sentence
-
-In the iPhone **文本** view, touch and hold a word. If you see only selection handles, tap the selected text. Choose **从这一句开始朗读** to start there. On Mac, right-click a word to start from its sentence, or the blank space in a paragraph to start from that paragraph.
+## Reading on iPhone
 
 <p align="center">
-  <img src="screens/iphone-library.png" width="30%" alt="The three fictional papers on an iPhone simulator">
-  <img src="screens/iphone-text.png" width="30%" alt="Before the First Tram in English and Chinese">
-  <img src="screens/iphone-speech.png" width="30%" alt="The selection menu offering narration from the selected sentence">
+  <img src="screens/iphone-library.png" width="30%" alt="Library on an iPhone simulator">
+  <img src="screens/iphone-text.png" width="30%" alt="A bilingual manuscript">
+  <img src="screens/iphone-speech.png" width="30%" alt="Narration and highlighting in the text selection menu">
 </p>
 
-**Reading and playback have separate bookmarks.** With sync enabled and the matching manuscript on both devices, you can return to a reading paragraph. Play resumes the audio bookmark or starts from the beginning. PDF positions are page numbers. Starting from a selected sentence requires the text manuscript. Cached audio can be reused when settings and content match. Missing segments may incur synthesis charges.
+<details>
+<summary><strong>Starting narration and resuming playback</strong></summary>
 
-The screenshots show the Mac app and an iPhone simulator using the same sample material. They do not demonstrate a live iCloud transfer.
+In the iPhone **文本** view, touch and hold a word, tap the selection and choose **从这一句开始朗读**. On Mac, right-click a word to start from its sentence or the blank space in a paragraph to start from that paragraph.
+
+Reading and playback have separate bookmarks. With sync enabled and the matching manuscript on both devices, you can return to a reading paragraph. PDF positions are page numbers. Play resumes the audio bookmark or starts from the beginning. Missing audio segments may incur synthesis charges.
+
+</details>
 
 This is a personal source release for people who want to build it themselves. Updates follow personal use, with no fixed schedule.
 
