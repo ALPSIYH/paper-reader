@@ -1,10 +1,20 @@
-# Paper Reader 1.3.3
+# Paper Reader
 
-[中文说明与界面截图](../README.md)
+**Start a paper on your Mac. Pick up the next paragraph on your commute.**
 
-Paper Reader is a personal reading app for academic PDFs on macOS, iPhone and iPad. It combines original PDFs, English–Chinese manuscripts, speech, annotations, reading history and project notes. Most controls are in Chinese.
+[Source release 1.3.3](https://github.com/ALPSIYH/paper-reader/releases/tag/v1.3.3) · [中文](../README.md) · [Build and test](Development.md)
 
-This is a source snapshot. Updates follow personal use, with no scheduled releases or support commitment.
+<p align="center">
+  <img src="desk.png" width="30%" alt="Reading history and recent papers">
+  <img src="library.png" width="30%" alt="A two-paper sample library">
+  <img src="reading.png" width="30%" alt="An English passage paired with its Chinese translation">
+</p>
+
+Screen a stack of papers with short summaries. Read a key passage in English and Chinese, then switch to the original PDF to check a number or annotate a table. Listen by paragraph when you leave your desk. Group related papers by topic and compare their methods and findings.
+
+The screenshots use fictional papers and sample reading history on an iPhone simulator. The interface is primarily in Chinese. Mac and iPhone share two Swift packages, ReaderCore and ReaderSync.
+
+This is a personal source release for people who want to build it themselves. Updates follow personal use, with no fixed schedule.
 
 ## Try the bundled demo
 
