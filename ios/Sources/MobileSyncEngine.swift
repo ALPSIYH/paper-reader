@@ -33,6 +33,7 @@ final class MobileSyncEngine: @unchecked Sendable {
     // Access is serialized on files. Avoid repeatedly requesting the same
     // remote metadata on every local reading-position update.
     private var lastDirectoryRequest: Date?
+    private var lastMacProbe: Date?
     private static var now: Int64 { Int64(Date().timeIntervalSince1970 * 1000) }
 
     init(url: URL) throws {
@@ -165,6 +166,62 @@ final class MobileSyncEngine: @unchecked Sendable {
         throw MobileSyncFolderError.unavailable
     }
 
+    private static func validMac(_ id: String) -> Bool {
+        id.hasPrefix("mac") && id.utf8.count == 15 &&
+        id.dropFirst(3).allSatisfy { "0123456789abcdef".contains($0) }
+    }
+
+    // Both the header and monthly file may be locally consistent but obsolete.
+    // Already inside the coordinated and inspected security-scoped directory.
+    // Request fresh copies only, leaving all log cursors to SyncLog.
+    #if os(iOS)
+    private func probeMacJournals(_ root: URL, disk: MobileSyncDisk) throws {
+        let now = Date()
+        guard lastMacProbe.map({ now.timeIntervalSince($0) >= 120 }) ?? true else { return }
+        let macs = try store.knownDevices().filter { $0.0.kind == "mac" && Self.validMac($0.0.d) }
+        guard !macs.isEmpty else { return }
+        lastMacProbe = now
+        var utc = Calendar(identifier:.gregorian)
+        utc.timeZone = TimeZone(secondsFromGMT:0)!
+        let name = String(format:"changes-%04d%02d.jsonl",utc.component(.year,from:now),utc.component(.month,from:now))
+        let peers = root.appendingPathComponent("devices", isDirectory:true)
+        disk.request(peers)
+        for (mac,_) in macs.prefix(4) {
+            let dir = peers.appendingPathComponent(mac.d, isDirectory:true)
+            var st = stat()
+            guard lstat(dir.path,&st) == 0, st.st_mode & S_IFMT == S_IFDIR else { continue }
+            disk.request(dir)
+            for file in ["device.json",name] {
+                let url = dir.appendingPathComponent(file)
+                if lstat(url.path,&st) == 0 {
+                    guard st.st_mode & S_IFMT == S_IFREG, st.st_nlink == 1 else { continue }
+                } else if errno != ENOENT { continue }
+                disk.request(url)
+            }
+        }
+    }
+    #endif
+
+    // Must run in the same transaction as the import. The receipt is cumulative.
+    // A later partial iCloud exchange cannot prove that paired rows reached us
+    // through iCloud. Keep their provenance until all archives arrive together.
+    private func receipt(paired: Bool, cloudArchives: Set<String> = []) throws {
+        let key = SyncKey("feeditem","_inbox","receipt."+device)
+        let prior = try store.get(key)?.val
+        let archives = try store.items(c:"feeditem",f:"archive")
+        let rows = Int64(archives.count)
+        let actions = Int64(try store.items(c:"feeditem",f:nil).lazy.filter { $0.record.key.field == "action" }.count)
+        let retained = prior?["via"]?.string == "paired" && !archives.allSatisfy { cloudArchives.contains($0.record.key.k) }
+        let via = paired || retained ? "paired" : "icloud"
+        guard paired || prior?["rows"]?.int != rows || prior?["actions"]?.int != actions ||
+                prior?["via"]?.string != via else { return }
+        let now = Self.now
+        let val:SyncObject = ["rows":.int(rows),"actions":.int(actions),"at":.int(now),"via":.str(via)]
+        let writer = SyncRecorder(store,device:device,landsLater:true)
+        guard let record = try writer.write(key,val,at:now) else { throw MobileSyncFolderError.incomplete }
+        try store.land(record)
+    }
+
     private func transfer(_ root: URL, name: String, closing: Bool, readOnly: Bool, all: Bool,
                           progress: Progress) throws -> MobileSyncReport {
         let disk = MobileSyncDisk()
@@ -207,6 +264,12 @@ final class MobileSyncEngine: @unchecked Sendable {
             let batch = Array(read.records[start..<min(read.records.count, start + 200)])
             try store.transaction { _ = try store.receive(batch) }
         }
+        // A device receipt is issued only after all input batches commit. No
+        // titles, text or decisions are echoed. It describes this journal only.
+        if read.records.contains(where: { $0.key.c=="feeditem" && $0.key.field != "receipt" && $0.d != device }) {
+            let archives = Set(read.records.lazy.filter { $0.key.c=="feeditem" && $0.key.f=="archive" && $0.d != self.device }.map { $0.key.k })
+            try store.transaction { try receipt(paired:false,cloudArchives:archives) }
+        }
         try read.savePositions(to: store)
         #if os(iOS)
         // File Provider grants do not always advertise isUbiquitousItem.
@@ -218,6 +281,11 @@ final class MobileSyncEngine: @unchecked Sendable {
         let refresh = closing || lastDirectoryRequest.map { Date().timeIntervalSince($0) >= 2 } ?? true
         let delivery = try disk.macDelivery(root,devices:read.devices,store:store,cloud:mayDownload,refresh:refresh)
         if refresh && delivery.retry { lastDirectoryRequest = Date() }
+        #if os(iOS)
+        if !readOnly, bound == destination, delivery == .incremental {
+            try probeMacJournals(root,disk:disk)
+        }
+        #endif
         try store.transaction {
             let value = delivery == .unknown && (try? store.knownDevices().contains { $0.0.kind == "mac" }) == true
                 ? MobileMacDelivery.waiting : delivery

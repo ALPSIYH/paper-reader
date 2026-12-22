@@ -170,6 +170,14 @@ final class CoreCollections: @unchecked Sendable {
             return ["id": id, "name": row.str("name") ?? "", "kind": m.kind, "paperIDs": ids]
         }
     }
+    // 只在用户打开项目时检查新入库的候选。移除、改名等操作也会返回详情，
+    // 这些操作不应顺便把未处理的候选加入项目。
+    func openDetail(_ id: String) throws -> [String: Any] {
+        if try meta(id).kind == "project", try FeedsCore(app).resolvePending(project: id, collections: self) > 0 {
+            try core.playlistsChanged(false)
+        }
+        return try detail(id)
+    }
     func detail(_ id: String) throws -> [String: Any] {
         let r = try row(id), m = try meta(id), mem = try members(id, m)
         var out = summary(r, m, counts: (mem.manual, mem.matched, mem.items.count, mem.others.count), missing: mem.missing)
@@ -351,10 +359,13 @@ final class CoreCollections: @unchecked Sendable {
     }
     // 回有没有取消归档：手工加入主题与加进清单相同，这一篇归档过的拿回来（条文 7.9 第 6 项）
     private func insert(_ id: String, _ papers: [String]) throws -> Bool {
+        try insertPapers(id, papers).unarchived
+    }
+    func insertPapers(_ id: String, _ papers: [String]) throws -> (added: Int, unarchived: Bool) {
         let now = CoreTime.nowISO()
         var added: [String] = []
         for p in papers where try db.run("INSERT OR IGNORE INTO collection_papers(playlist_id, paper_id, added_at) VALUES(?,?,?)", [id, p, now]) > 0 { added.append(p) }
-        return added.isEmpty ? false : try core.unarchive(core.samePaper(papers: added))
+        return (added.count, added.isEmpty ? false : try core.unarchive(core.samePaper(papers: added)))
     }
     func add(_ id: String, _ body: PJ) throws -> [String: Any] {
         _ = try row(id)
@@ -427,7 +438,7 @@ public extension CoreRoutes {
         }
         b.register("GET", "collections/{id}") { _, args in
             let id = try pid(args)
-            return try core.sync { json(["collection": try col.detail(id)]) }
+            return try core.sync { json(["collection": try col.openDetail(id)]) }
         }
         b.register("PATCH", "collections/{id}") { req, args in
             let id = try pid(args), body = try req.docsJSON()

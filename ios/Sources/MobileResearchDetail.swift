@@ -65,7 +65,10 @@ struct MobileResearchDetail: View {
                         }
                     }
                     related(list)
-                    if info.kind == .project { progress(list) }
+                    if info.kind == .project {
+                        progress(list)
+                        InboxProjectSection(project:list,papers:library,open:open).environmentObject(model)
+                    }
                     Section {
                         ForEach(members) { paper in
                             ResearchPaperLink(paper:paper,open:open)

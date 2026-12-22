@@ -48,6 +48,11 @@ extension CoreSync {
             try landUsage(keys.filter { $0.c == "usage" })
             try landFeeds(keys)
         }
+        // Materialize incoming project candidates as ordinary members outside
+        // the remote-apply suppression window so membership can sync back.
+        if !lists.isEmpty || keys.contains(where:{$0.c=="feeditem" && $0.field=="action"}) {
+            _ = try FeedsCore(app).resolvePending()
+        }
     }
 
     /// 本机不显示、收下就算落下的

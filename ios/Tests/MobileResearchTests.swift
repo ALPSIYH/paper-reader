@@ -14,7 +14,13 @@ import ReaderSync
 enum MobileIntelligence {
     static var offline: MobileSyncEngine?
     static var researchEngine: MobileSyncEngine? { MobileSyncLink.engine ?? offline }
-    static func kernel() async throws -> MobileReaderCore { fatalError("No live kernel in fixture") }
+    @MainActor static var fixture: MobileReaderCore?
+    @MainActor static var holdFetch = false
+    @MainActor static func kernel() async throws -> MobileReaderCore {
+        while holdFetch { await Task.yield() }
+        guard let fixture else { fatalError("No live kernel in fixture") }
+        return fixture
+    }
 }
 // The trim helper normally comes from MobileResearchView.swift.
 extension String { var researchTrim: String { trimmingCharacters(in:.whitespacesAndNewlines) } }
@@ -34,6 +40,143 @@ enum MobileSyncText {
 }
 
 @main struct MobileResearchTests {
+    @MainActor static func checkInbox(_ root: URL) async throws {
+        let phone = try MobileSyncEngine(url:root.appendingPathComponent("inbox.sqlite3"))
+        let reader = try MobileReaderCore(directory:root.appendingPathComponent("inbox"),development:true)
+        guard FeedsCore(reader.app).fake else { fatalError("No live feed requests in tests") }
+        MobileSyncLink.bind(phone,papers:[])
+        MobileIntelligence.fixture = reader
+        defer {
+            MobileSyncLink.bind(nil,papers:[])
+            MobileIntelligence.fixture = nil
+        }
+        let inbox = MobileResearchStore()
+        let keyword = ResearchCatalog.source(kind:"keyword",value:"test",label:"测试")!
+        let offline = ResearchCatalog.source(kind:"keyword",value:"offline",label:"断网")!
+        try inbox.subscribe(keyword)
+        try inbox.subscribe(offline)
+        await inbox.recent()
+        precondition(inbox.inboxUpdate == nil && inbox.data.candidates.isEmpty)
+
+        MobileIntelligence.holdFetch = true
+        let first = Task { await inbox.fetch([keyword]) }
+        while !inbox.fetching { await Task.yield() }
+        await inbox.fetch([offline])
+        precondition(inbox.inboxUpdate?.sources.map(\.id) == [keyword.id])
+        inbox.stopUpdating()
+        MobileIntelligence.holdFetch = false
+        await first.value
+        precondition(!inbox.fetching && inbox.inboxUpdate?.remainingIDs == [keyword.id])
+        precondition(inbox.data.candidates.isEmpty)
+
+        await inbox.fetch([keyword,keyword,offline])
+        precondition(inbox.inboxUpdate?.completed == 2 && inbox.inboxUpdate?.saved == [keyword.id])
+        precondition(inbox.inboxUpdate?.failures.map(\.id) == [offline.id])
+        precondition(inbox.inboxUpdate?.added == 1 && inbox.data.candidates.count == 1)
+        let item = inbox.data.candidates[0]
+        let renamed = ResearchCatalog.source(kind:"keyword",value:"test",label:"新名称")!
+        try inbox.subscribe(renamed,editing:keyword)
+        precondition(inbox.data.feeds.first { $0.id == keyword.id }?.payload["created"] == keyword.payload["created"])
+        let synced = MobileResearchStore()
+        try synced.load()
+        precondition(synced.data.candidates.first?.id == item.id && synced.data.candidates.first?.decision == "new")
+        inbox.choose(item,"wanted")
+        await inbox.retryRemaining()
+        precondition(inbox.inboxUpdate?.sources.map(\.id) == [offline.id])
+        precondition(inbox.inboxUpdate?.added == 0 && inbox.inboxUpdate?.saved.isEmpty == true)
+        await inbox.fetch([keyword])
+        precondition(inbox.inboxUpdate?.added == 0 && inbox.inboxUpdate?.remainingIDs.isEmpty == true)
+        precondition(inbox.data.candidates.count == 1 && inbox.data.candidates.first?.decision == "wanted")
+        await inbox.fetch(inbox.data.feeds,abstractOnly:true)
+        precondition(inbox.inboxUpdate?.abstractOnly == true && inbox.inboxUpdate?.remainingIDs.isEmpty == true)
+        precondition(inbox.reports.first?.abstractOnly == true && inbox.reports.first?.details.isEmpty == true)
+        precondition(inbox.data.candidates.count == 1 && inbox.data.candidates.first?.decision == "wanted")
+        let afterRestart = MobileResearchStore()
+        try afterRestart.load()
+        precondition(afterRestart.data.candidates.first?.decision == "wanted")
+
+        MobileIntelligence.holdFetch = true
+        let stale = Task { await inbox.fetch([keyword]) }
+        while !inbox.fetching { await Task.yield() }
+        MobileSyncLink.bind(nil,papers:[])
+        MobileIntelligence.holdFetch = false
+        await stale.value
+        precondition(!inbox.fetching && inbox.inboxUpdate == nil)
+        print("PASS on-demand inbox · no auto fetch / single-flight / stop / partial / retry / retained decisions / switched library")
+    }
+
+    @MainActor static func checkScreening(_ root: URL) throws {
+        let phone = try MobileSyncEngine(url:root.appendingPathComponent("screening.sqlite"))
+        let store = MobileResearchStore(), experience = LibraryExperienceStore(url:root.appendingPathComponent("screening.json"))
+        var libraryItem = LibraryPaper(id:"paper-1",title:"One paper",directory:root)
+        libraryItem.doi = "10.5555/199"
+        MobileSyncLink.bind(phone,papers:[libraryItem])
+        defer { MobileSyncLink.bind(nil,papers:[]) }
+        let source = ResearchCatalog.source(kind:"keyword",value:"screening",label:"A")!
+        try store.subscribe(source)
+        try phone.transaction { ledger, recorder in
+            for i in 0..<2218 {
+                let id = "fi_" + String(format:"%010x",i)
+                let t = Int64(1_771_501_200_000) - Int64(i)*1000
+                let v: SyncObject = ["created":source.payload["created"]!, "seen":.int(t),
+                                    "title":.str("One paper \(i)"),"authors":"A", "doi":.str("10.5555/\(i)"),"journal":"Test"]
+                let rec = try recorder.write(SyncKey("feeditem",id,"discovery."+source.id),v,at:t)!
+                try ledger.land(rec)
+            }
+        }
+        try store.load()
+        let rows = InboxFilter().results(in:store.data)
+        precondition(rows.count == 2218 && store.data.daily.values.reduce(0,+) == 2218)
+        let item = rows[199], queue = InboxQueue(item,rows:rows)
+        let next = queue.next(item.id,forward:true,in:store.data,filter:InboxFilter())!
+        precondition(next == rows[200].id)
+        store.resume(item.id)
+        let beforeChoice = Date()
+        try store.decide(item,"waiting",next:next)
+        print("Single decision + cursor (ms)",Date().timeIntervalSince(beforeChoice) * 1000)
+        try store.load()
+        precondition(store.data.cursor == next && store.data.candidate(item.id)?.decision == "waiting")
+        precondition(InboxFilter(folder:.waiting).results(in:store.data).count == 1)
+        let restored = try store.undoInbox()
+        precondition(restored == item.id && store.data.cursor == item.id && store.data.candidate(item.id)?.decision == "new")
+        try store.annotate(store.data.candidate(item.id)!,note:"Method check")
+        let rebound = MobileResearchStore()
+        try rebound.load()
+        precondition(rebound.data.candidate(item.id)?.note == "Method check")
+        precondition(InboxFilter(folder:.history,search:"https://doi.org/10.5555/199").results(in:rebound.data).map(\.id) == [item.id])
+        let library = InboxLibrary([libraryItem])
+        precondition(library.match(item)?.id == libraryItem.id)
+        var another = libraryItem
+        another.id = "paper-2"
+        precondition(InboxLibrary([libraryItem,another]).match(item) == nil)
+        another.isLocal = true
+        precondition(InboxLibrary([another]).match(item) == nil)
+        let project = try experience.create(group:"", title:"Study", english:"")
+        try store.update(project,base:ResearchItem(),changes:["kind":["v":"project"]])
+        let batch = [store.data.candidate(item.id)!,store.data.candidate(next)!]
+        try store.assign(batch,to:project,library:library,experience:experience)
+        try store.assign(batch,to:project,library:library,experience:experience)
+        try rebound.load()
+        precondition(experience.collection(project.id)?.items == [libraryItem.id])
+        precondition(rebound.data.candidates.filter { $0.projects.contains(project.id) }.count == 2)
+        precondition(rebound.data.candidate(item.id)?.note == "Method check")
+        try rebound.decide(rebound.data.candidate(item.id)!,"wanted")
+        try store.load()
+        do {
+            try store.undoInbox()
+            fatalError("A stale undo replaced another decision")
+        } catch {}
+        precondition(store.data.candidate(item.id)?.decision == "wanted")
+        try store.unsubscribe(source)
+        try rebound.load()
+        precondition(rebound.data.feeds.isEmpty)
+        precondition(rebound.data.candidates.count == 2218)
+        precondition(rebound.data.candidate(item.id)?.decision == "wanted")
+        precondition(rebound.data.candidate(next)?.decision == "archived")
+        precondition(rebound.data.candidate(next)?.projects.contains(project.id) == true)
+        print("PASS inbox · unsubscribe with retained history / 2218 papers / cursor / wait / undo / stale decision / note / duplicate DOI / project + candidate")
+    }
+
     static func checkRules(_ root: URL) {
         let book = LibraryPaper(id:"B", title:"Book", year:"2020", directory:root, pdf:root.appendingPathComponent("a.pdf"),
                                 type:"book", tags:["one","two"], methodTags:["M"], collections:["P","Q"])
@@ -113,6 +256,8 @@ enum MobileSyncText {
             try? FileManager.default.removeItem(at:root)
         }
         checkRules(root)
+        try await checkInbox(root)
+        try checkScreening(root)
         let phone = try MobileSyncEngine(url:root.appendingPathComponent("phone.sqlite3"))
         let mac = try CoreApp(dataDir:root,dev:true), db = mac.db
         try SyncTables.create(db)

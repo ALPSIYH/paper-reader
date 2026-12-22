@@ -59,7 +59,8 @@ CREATE TABLE IF NOT EXISTS collection_columns(playlist_id TEXT NOT NULL, name TE
 CREATE TABLE IF NOT EXISTS feed_sources(id TEXT PRIMARY KEY, kind TEXT NOT NULL, value TEXT NOT NULL, label TEXT NOT NULL, resolved TEXT,
   created_at TEXT NOT NULL, last_fetch_at TEXT, last_error TEXT, last_new INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS feed_items(id TEXT PRIMARY KEY, doi TEXT, title TEXT NOT NULL, authors TEXT, journal TEXT, year INTEGER, published TEXT,
-  abstract TEXT, url TEXT, oa_url TEXT, sources TEXT NOT NULL, first_seen TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'new', state_at TEXT);
+  abstract TEXT, url TEXT, oa_url TEXT, sources TEXT NOT NULL, first_seen TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'new', state_at TEXT,
+  title_zh TEXT, abstract_zh TEXT);
 """
     // 版本 n → 从 n-1 升到 n 的步骤（照 Python 的 SCHEMA_STEPS）。add：已经有这个字段就略过；drop：没有这个字段就略过；sql：数据的转换
     enum Step { case add(String, String), drop(String, String), sql(String) }
@@ -121,6 +122,24 @@ CREATE TABLE IF NOT EXISTS feed_items(id TEXT PRIMARY KEY, doi TEXT, title TEXT 
                     for n in (v + 1)...Self.schemaVersion { for op in Self.schemaSteps[n] ?? [] { try step(op) } }
                 }
                 try run("PRAGMA user_version=\(Self.schemaVersion)")
+            }
+        }
+        if !readOnly {
+            try run("CREATE TABLE IF NOT EXISTS inbox_events(item TEXT NOT NULL, field TEXT NOT NULL, payload TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(item,field)) WITHOUT ROWID")
+            try run("CREATE TABLE IF NOT EXISTS inbox_dates(item TEXT NOT NULL,day TEXT NOT NULL,PRIMARY KEY(item,day)) WITHOUT ROWID")
+            try run("CREATE INDEX IF NOT EXISTS inbox_dates_by_day ON inbox_dates(day,item)")
+            try run("CREATE TABLE IF NOT EXISTS inbox_flags(item TEXT PRIMARY KEY,extra TEXT NOT NULL) WITHOUT ROWID")
+            try run("CREATE TABLE IF NOT EXISTS inbox_links(item TEXT NOT NULL,project TEXT NOT NULL,paper TEXT,PRIMARY KEY(item,project)) WITHOUT ROWID")
+        }
+        // Optional inbox metadata. v18 clients name their columns explicitly and
+        // can still open this database after rolling back the application.
+        if !readOnly && v > 0 {
+            let columns = Set(try all("PRAGMA table_info(feed_items)").compactMap { $0.str("name") })
+            if !columns.isEmpty && !columns.isSuperset(of: ["title_zh", "abstract_zh"]) {
+                try tx {
+                    try step(.add("feed_items", "title_zh TEXT"))
+                    try step(.add("feed_items", "abstract_zh TEXT"))
+                }
             }
         }
     }

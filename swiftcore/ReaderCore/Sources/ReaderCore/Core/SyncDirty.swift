@@ -215,7 +215,7 @@ final class SyncPass {
         case "pdfnote": try mark(d)
         case "prefs": try pref(d)
         case "usage": try usage(d)
-        case "collections", "collection_reviews", "collection_columns", "feed_sources", "feed_items":
+        case "inbox_events", "collections", "collection_reviews", "collection_columns", "feed_sources", "feed_items":
             try s.recordResearch(d.c, id: d.a, name: d.b, recorder: r(), at: d.t, seed: false)
         default: break
         }

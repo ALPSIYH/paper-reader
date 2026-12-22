@@ -217,6 +217,15 @@ struct CollectionPage: View {
     }
     var actions: some View {
         HStack(spacing: 14) {
+            if c.kind == "project" {
+                Button {
+                    Inbox.shared.openProject(c.id)
+                    store.query = ""
+                    store.source = .inbox
+                } label: {
+                    Label("项目候选", systemImage: "tray").labelStyle(.titleAndIcon)
+                }.buttonStyle(.plain).help("查看从收件箱关联到此项目的文章")
+            }
             if isTopic {
                 // 没读完之前不知道有没有综述，先占位以免切换按钮。
                 Button(store.review == nil ? "生成综述…" : "更新综述…") { store.askReview = true }

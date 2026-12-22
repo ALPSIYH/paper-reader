@@ -5,6 +5,15 @@ import ReaderSync
 // touching the title or order must never erase project fields or a stored review.
 extension CoreSync {
     func seedResearch(_ r: SyncRecorder) throws {
+        if try SyncTables.ctl(db,"inbox_history_v1") == nil {
+            for row in try db.all("SELECT item,field,payload,at FROM inbox_events") {
+                let key = SyncKey("feeditem",row.str("item") ?? "",row.str("field") ?? "")
+                if try store.get(key) == nil {
+                    try r.adopt(key, ["j":.str(row.str("payload") ?? "")], t:max(1,Int64(row.int("at") ?? 1)))
+                }
+            }
+            try SyncTables.setCtl(db,"inbox_history_v1","1")
+        }
         guard try SyncTables.ctl(db, "research_v1") == nil else { return }
         // Older versions retained these records without projecting them.
         try db.run("""
@@ -25,6 +34,14 @@ extension CoreSync {
     }
 
     func recordResearch(_ table: String, id: String, name: String, recorder: SyncRecorder, at: Int64, seed: Bool) throws {
+        if table == "inbox_events" {
+            let key = SyncKey("feeditem",id,name)
+            guard let text = try db.val("SELECT payload FROM inbox_events WHERE item=? AND field=?",[id,name]) as? String,
+                  try store.get(key)?.val["j"]?.string != text else { return }
+            guard let record = try recorder.write(key, ["j":.str(text)],at:at) else { throw ApiError(413,"收件箱记录过长，未能同步") }
+            try store.land(record)
+            return
+        }
         if !table.hasPrefix("feed_"), try db.val("SELECT 1 FROM playlists WHERE id=?", [id]) == nil { return }
         func put(_ k: SyncKey, _ obj: SyncObject?, _ stamp: Int64 = 1) throws {
             let last = try store.landed(k)
@@ -123,6 +140,20 @@ extension CoreSync {
             let created = SyncTime.ms(row["created_at"]) ?? 1
             try put(SyncKey("feed", id, "made"), ResearchCatalog.sourceValue(row, created: created), created)
         case "feed_items":
+            if name == "discovery" {
+                // This trigger is distinct from the state trigger. Even the
+                // first metadata insert must never reset a remote decision.
+                guard let row = try db.one("SELECT * FROM feed_items WHERE id=?", [id]) else { return }
+                let candidate = ResearchCatalog.Candidate(row: row)
+                for sid in candidate.sources {
+                    guard let source = try db.one("SELECT created_at FROM feed_sources WHERE id=?", [sid]) else { continue }
+                    let created = SyncTime.ms(source["created_at"]) ?? 1
+                    let remote = try store.get(SyncKey("feed",sid,"made"))?.val["created"]?.int
+                    let generation = remote.flatMap { $0 / 1000 == created / 1000 ? $0 : nil } ?? created
+                    try ResearchCatalog.publish(candidate,source:sid,created:generation,store:store,recorder:recorder,at:at)
+                }
+                return
+            }
             guard let row = try db.one("SELECT * FROM feed_items WHERE id=?", [id]), row.str("state") != "new" else {
                 try visible("feeditem", id, false); return
             }
@@ -207,14 +238,32 @@ extension CoreSync {
     }
 
     func landFeeds(_ keys: [SyncKey]) throws {
-        for source in [true,false] {
-            let category = source ? "feed" : "feeditem"
-            for id in Set(keys.filter { $0.c == category }.map(\.k)) {
-                if try busy(source ? "feed_sources" : "feed_items", id) { continue }
-                let records = try store.items(c: category, k: id)
-                try ResearchCatalog.applyFeed(records, app: app)
-                for row in records where !row.applied { try store.land(row.record) }
+        var items = Set(keys.filter { $0.c == "feeditem" }.map(\.k))
+        for sid in Set(keys.filter { $0.c == "feed" }.map(\.k)) {
+            if try busy("feed_sources",sid) { continue }
+            let rows = try store.items(c:"feed", k:sid)
+            try ResearchCatalog.applyFeed(rows, app:app)
+            for row in rows where !row.applied { try store.land(row.record) }
+            // In a split snapshot discoveries can arrive before their source.
+            // Revisit just this subscription, without republishing these rows.
+            if try db.val("SELECT 1 FROM feed_sources WHERE id=?", [sid]) != nil {
+                for row in try store.items(c:"feeditem", f:"discovery." + sid) { items.insert(row.record.key.k) }
             }
+        }
+        guard !items.isEmpty else { return }
+        var subscriptions = [String:Int64]()
+        for row in try db.all("SELECT id,created_at FROM feed_sources") {
+            guard let id = row.str("id") else { continue }
+            // SQLite's ISO representation is rounded to seconds. Preserve the
+            // exact mobile generation from the journal when available.
+            subscriptions[id] = try store.get(SyncKey("feed",id,"made"))?.val["created"]?.int
+                ?? SyncTime.ms(row["created_at"]) ?? 1
+        }
+        for id in items {
+            if try busy("feed_items", id) || busy("inbox_events", id) { continue }
+            let records = try store.items(c: "feeditem", k: id)
+            try ResearchCatalog.applyFeed(records, app:app, subscriptions:subscriptions)
+            for row in records where !row.applied { try store.land(row.record) }
         }
     }
 }

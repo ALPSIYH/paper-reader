@@ -10,12 +10,12 @@ import Foundation
 //   POST   feeds/items                       {ids, state}；state＝new、later、wanted、ignored
 //   POST   feeds/items/{id}/fetch            取回（S5）：下载这条的开放获取 PDF，作为「加入 PDF」的文献放进阅读器（不写书库），状态改为 fetched
 //   GET    feeds/wanted/export               待取列表里书库还没有的：DOI 一行一个，没有 DOI 的列题名（交给现有的下载工具）
-// 接口用 OpenAlex（不需要密钥）；期刊来源在 OpenAlex 失败且有 ISSN 时退到 Crossref。发出去的只有检索词、期刊名、作者名、DOI。
+// 按刊号逐维查询 Crossref，其他来源用 OpenAlex。只响应主动请求。发出去的只有检索词、期刊名、作者名、DOI。
 // 查重在读列表时现算（DOI，其次题名加年份），所以书库后来有了的文献自动从候选和待取里退出。
 final class FeedsCore: @unchecked Sendable {
     static let kinds = ["journal", "keyword", "author", "cites"]
-    static let states = ["new", "later", "wanted", "ignored"]
-    static let valueMax = 300, perFetch = 25, windowDays = 120, sourcesMax = 100
+    static let states = ["new", "later", "wanted", "ignored", "waiting", "archived"]
+    static let valueMax = 300, perFetch = 25, windowDays = 120, sourcesMax = 200
     let app: CoreApp, core: CoreDocs, pd: PaperDocs
     var db: CoreDB { app.db }
     var lib: PaperLib { pd.lib }
@@ -36,12 +36,17 @@ final class FeedsCore: @unchecked Sendable {
         guard let u = URL(string: url) else { return .failed("网址不对") }
         var req = URLRequest(url: u, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
         req.setValue("application/json", forHTTPHeaderField: "Accept")
-        req.setValue("PaperReader/1.1", forHTTPHeaderField: "User-Agent")
+        req.setValue("PaperReader/" + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.4"), forHTTPHeaderField: "User-Agent")
         let sem = DispatchSemaphore(value: 0)
         var out = Outcome.failed("没有回应")
         Self.session.dataTask(with: req) { data, resp, err in
             if let err { out = .failed(err.localizedDescription) }
-            else if let h = resp as? HTTPURLResponse { out = .ok(h.statusCode, data ?? Data()) }
+            else if let h = resp as? HTTPURLResponse {
+                if h.statusCode == 429 || h.statusCode == 503 {
+                    JournalRequestGate.forHost(u.host?.lowercased()).backOff(h.value(forHTTPHeaderField:"Retry-After"))
+                }
+                out = .ok(h.statusCode, data ?? Data())
+            }
             sem.signal()
         }.resume()
         sem.wait()
@@ -69,7 +74,13 @@ final class FeedsCore: @unchecked Sendable {
     static func doiOf(_ s: String) -> String {
         var t = PLPy.lower(DocsPy.strip(s))
         for p in ["https://doi.org/", "http://doi.org/", "https://dx.doi.org/", "doi:"] where t.hasPrefix(p) { t = String(t.dropFirst(p.count)) }
-        return t
+        return DocsPy.strip(t)
+    }
+    // One subscription may span a journal's print, online and historic ISSNs.
+    static func journalIDs(_ value: String) -> [String] {
+        let parts = value.components(separatedBy: CharacterSet(charactersIn: ",，;；、 ")).map { DocsPy.strip($0).uppercased() }.filter { !$0.isEmpty }
+        guard !parts.isEmpty, parts.count <= 12, parts.allSatisfy({ hit(issnRe, $0) }) else { return [] }
+        return Array(Set(parts)).sorted()
     }
     static let kindNames = ["journal": "期刊", "keyword": "检索词", "author": "作者", "cites": "引用了某篇"]
     func sourceView(_ r: CoreDB.Row) -> [String: Any] {
@@ -83,6 +94,10 @@ final class FeedsCore: @unchecked Sendable {
         var value = DocsPy.strip(body.get("value").string ?? "")
         guard !value.isEmpty, DocsPy.len(value) <= Self.valueMax else { throw ApiError(400, value.isEmpty ? "来源不能为空" : "来源太长") }
         var label = DocsPy.strip(body.get("label").string ?? "")
+        if kind == "journal" {
+            let codes = Self.journalIDs(value)
+            if !codes.isEmpty { value = codes.joined(separator: ",") }
+        }
         if kind == "cites" {
             // 给的是库 id 时换成它的 DOI，名称用它的题名
             if PaperLib.idOK(value), lib.available(), let p = lib.index().byId[value] {
@@ -99,6 +114,21 @@ final class FeedsCore: @unchecked Sendable {
         try db.run("INSERT INTO feed_sources(id, kind, value, label, created_at, last_new) VALUES(?,?,?,?,?,0)", [id, kind, value, label.isEmpty ? value : label, CoreTime.nowISO()])
         return sourceView(try db.one("SELECT * FROM feed_sources WHERE id=?", [id])!)
     }
+    // A deliberate unsubscribe keeps even undecided papers in history.
+    // Raw sync reconciliation still needs deleteSource's reset semantics.
+    func unsubscribe(_ id: String, purge: Bool) throws {
+        try db.tx {
+            if !purge {
+                let ids = try db.all("SELECT id,sources FROM feed_items WHERE state='new'")
+                    .filter { Self.ids($0.str("sources")) == [id] }.compactMap { $0.str("id") }
+                for i in stride(from:0,to:ids.count,by:500) {
+                    let rows=ids[i..<min(i+500,ids.count)].map { PJ.str($0) }
+                    _ = try mark(.obj([("ids",.arr(rows)),("state",.str("archived"))]))
+                }
+            }
+            try deleteSource(id, purge:purge)
+        }
+    }
     func deleteSource(_ id: String, purge: Bool = false) throws {
         guard try db.one("SELECT id FROM feed_sources WHERE id=?", [id]) != nil else { throw ApiError(404, "没有这个来源") }
         try db.tx {
@@ -108,13 +138,14 @@ final class FeedsCore: @unchecked Sendable {
                 else { try db.run("UPDATE feed_items SET sources=? WHERE id=?", [Self.dump(rest), r.str("id")]) }
             }
             try db.run("DELETE FROM feed_sources WHERE id=?", [id])
+            try db.run("DELETE FROM meta WHERE key IN (?,?)", ["feeds:covered:" + id, "feeds:matches:" + id])
         }
     }
     static func ids(_ s: String?) -> [String] { (s.flatMap { PJ.parse($0) }?.array ?? []).compactMap { $0.string } }
     static func dump(_ a: [String]) -> String { PJ.arr(a.map { .str($0) }).dumps(compact: true) }
 
     // ---------- 抓取 ----------
-    struct Item { var doi = "", title = "", authors = "", journal = "", year = 0, published = "", abstract = "", url = "", oa = "" }
+    struct Item: Codable { var doi = "", title = "", authors = "", journal = "", year = 0, published = "", abstract = "", url = "", oa = "", titleZh = "", abstractZh = "" }
     static let base = "https://api.openalex.org"
     static let fields = "id,doi,display_name,publication_year,publication_date,authorships,primary_location,open_access,best_oa_location,abstract_inverted_index"
     static func day(_ back: Int) -> String { CoreCollections.localDay(Date().addingTimeInterval(-Double(back) * 86_400)) }
@@ -158,10 +189,7 @@ final class FeedsCore: @unchecked Sendable {
         return base + "/works?filter=" + filter + "&sort=publication_date:desc&per-page=\(perFetch)&select=" + fields
     }
     static func abstract(_ inv: PJ) -> String {
-        guard case .obj(let o) = inv else { return "" }
-        var words: [(Int, String)] = []
-        for (w, pos) in o { for p in pos.array ?? [] { if let i = p.pureInt { words.append((i, w)) } } }
-        return DocsPy.prefix(words.sorted { $0.0 < $1.0 }.map { $0.1 }.joined(separator: " "), 6_000)
+        JournalFetch.openAlexAbstract(inv) ?? ""
     }
     static func parseOpenAlex(_ v: PJ) -> [Item] {
         (v.get("results").array ?? []).compactMap { w in
@@ -201,66 +229,14 @@ final class FeedsCore: @unchecked Sendable {
         }
     }
     static func itemID(_ it: Item) -> String {
-        let key = !it.doi.isEmpty ? "d:" + it.doi : (PLCiteGraph.titleKey(it.title, it.year) ?? "x:" + PLPy.lower(it.title) + "|\(it.year)")
+        let key = !it.doi.isEmpty ? "d:" + doiOf(it.doi)
+            : "m:" + dump([it.journal, it.title, it.authors, it.url, String(it.year)])
         return "fi_" + String(DocsPy.sha1Hex(key).prefix(12))
     }
-    // 抓一个来源（联网，不占内核的锁）；回新增的条数
-    func fetch(_ src: [String: Any]) throws -> Int {
-        let sid = src["id"] as? String ?? "", kind = src["kind"] as? String ?? "", value = src["value"] as? String ?? ""
-        var resolved = src["resolved"] as? String ?? ""
-        if resolved.isEmpty && kind != "keyword" {
-            resolved = try resolve(kind, value)
-            try core.sync { try db.run("UPDATE feed_sources SET resolved=? WHERE id=?", [resolved, sid]) }
-        }
-        var items: [Item]
-        do { items = Self.parseOpenAlex(try json(Self.worksURL(kind, value, resolved), "OpenAlex ")) }
-        catch {
-            // 期刊有 ISSN 时退到 Crossref
-            guard kind == "journal", resolved.hasPrefix("issn:") else { throw error }
-            let u = "https://api.crossref.org/journals/" + resolved.dropFirst(5) + "/works?sort=published&order=desc&rows=\(Self.perFetch)&select=DOI,title,author,container-title,issued,abstract,URL"
-            items = Self.parseCrossref(try json(u, "Crossref "))
-        }
-        return try core.sync {
-            try db.tx {
-                var added = 0
-                let now = CoreTime.nowISO()
-                for it in items {
-                    let id = Self.itemID(it)
-                    if let old = try db.one("SELECT sources FROM feed_items WHERE id=?", [id]) {
-                        var s = Self.ids(old.str("sources"))
-                        if !s.contains(sid) { s.append(sid); try db.run("UPDATE feed_items SET sources=? WHERE id=?", [Self.dump(s), id]) }
-                    } else {
-                        try db.run("INSERT INTO feed_items(id, doi, title, authors, journal, year, published, abstract, url, oa_url, sources, first_seen, state) VALUES(?,?,?,?,?,?,?,?,?,?,?,?, 'new')",
-                                   [id, it.doi, it.title, it.authors, it.journal, it.year, it.published, it.abstract, it.url, it.oa, Self.dump([sid]), now])
-                        added += 1
-                    }
-                }
-                return added
-            }
-        }
-    }
-    // 抓全部或一个来源。一个来源失败不影响别的；错误记在来源上
-    private let runLock = NSLock()
-    private var running = false, stage = ""
+    // Reserve the run before dispatch so two quick clicks cannot enqueue two scans.
+    let runLock = NSLock()
+    var running = false, stage = "", stopping = false
     var busy: (Bool, String) { runLock.lock(); defer { runLock.unlock() }; return (running, stage) }
-    func refresh(only: String?) throws -> [String: Any] {
-        runLock.lock()
-        if running { runLock.unlock(); throw ApiError(409, "正在更新，请稍候") }
-        running = true; stage = ""; runLock.unlock()
-        defer { runLock.lock(); running = false; stage = ""; runLock.unlock() }
-        let list = try core.sync { try sources() }.filter { only == nil || ($0["id"] as? String) == only }
-        if let only, list.isEmpty { throw ApiError(404, "没有这个来源：" + only) }
-        var added = 0, failed = 0
-        for (i, s) in list.enumerated() {
-            runLock.lock(); stage = "\(i + 1)／\(list.count) " + (s["label"] as? String ?? ""); runLock.unlock()
-            var err: String?, n = 0
-            do { n = try fetch(s) } catch let e as ApiError { err = e.message } catch { err = error.localizedDescription }
-            added += n; if err != nil { failed += 1 }
-            try core.sync { try db.run("UPDATE feed_sources SET last_fetch_at=?, last_error=?, last_new=? WHERE id=?", [CoreTime.nowISO(), err as Any? ?? NSNull(), n, s["id"] as? String ?? ""]) }
-        }
-        try core.sync { try db.run("INSERT INTO meta(key, value) VALUES('feeds:last_refresh', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", [CoreTime.nowISO()]) }
-        return ["sources": list.count, "added": added, "failed": failed]
-    }
 
     // ---------- 候选 ----------
     // 书库里已有的：DOI 对得上，或题名加年份对得上
@@ -272,52 +248,120 @@ final class FeedsCore: @unchecked Sendable {
             if let k = PLCiteGraph.titleKey(p.title, p.year), byTitle[k] == nil || PLPy.less(id, byTitle[k] ?? "") { byTitle[k] = id }
         }
         return { doi, title, year in
-            if let d = doi?.string, !d.isEmpty, let id = byDOI[d] { return id }
+            if let d = doi?.string, !d.isEmpty { return byDOI[Self.doiOf(d)] }
             return PLCiteGraph.titleKey(title, year).flatMap { byTitle[$0] }
         }
     }
-    func items(state: String, source: String, since: String, q rawQ: String, limit: Int, offset: Int) throws -> [String: Any] {
+    func items(state: String, source: String, since: String, q rawQ: String, limit: Int, offset: Int, options:[String:String] = [:]) throws -> [String: Any] {
         guard state == "all" || state == "library" || state == "fetched" || Self.states.contains(state) else { throw ApiError(400, "state 不对") }
         let match = libraryMatcher()
         let names = Dictionary(try db.all("SELECT id, label FROM feed_sources").map { ($0.str("id") ?? "", $0.str("label") ?? "") }, uniquingKeysWith: { a, _ in a })
-        let q = ZhFold.fold(PLPy.lower(DocsPy.strip(rawQ)))
-        var counts: [String: Int] = ["new": 0, "later": 0, "wanted": 0, "ignored": 0, "fetched": 0, "library": 0]
-        var out: [[String: Any]] = []
-        for r in try db.all("SELECT * FROM feed_items ORDER BY published DESC, first_seen DESC, id") {
-            let sids = Self.ids(r.str("sources"))
-            if !source.isEmpty && !sids.contains(source) { continue }
-            if !since.isEmpty && PLPy.less(r.str("published") ?? "", since) { continue }
-            let title = r.str("title") ?? ""
-            if !q.isEmpty, !PLPy.contains(ZhFold.fold(PLPy.lower(title + " " + (r.str("authors") ?? "") + " " + (r.str("journal") ?? "") + " " + (r.str("abstract") ?? ""))), q) { continue }
-            let inLib = match(.str(r.str("doi") ?? ""), title, r.int("year") ?? 0)
-            let st = r.str("state") ?? "new"
-            // 书库已有的不算候选，也不算待取；忽略的仍算忽略
-            let bucket = inLib != nil && st != "ignored" && st != "fetched" ? "library" : st
-            counts[bucket, default: 0] += 1
-            guard state == "all" || state == bucket else { continue }
-            out.append(["id": r.str("id") ?? "", "doi": r.str("doi") ?? "", "title": title, "authors": r.str("authors") ?? "", "journal": r.str("journal") ?? "",
-                        "year": r.int("year") ?? 0, "published": r.str("published") ?? "", "abstract": r.str("abstract") ?? "", "url": r.str("url") ?? "", "oa_url": r.str("oa_url") ?? "",
-                        "sources": sids.map { ["id": $0, "label": names[$0] ?? ""] }, "first_seen": r.str("first_seen") ?? "", "state": st, "state_at": r.str("state_at") as Any? ?? NSNull(),
-                        "library_id": inLib as Any? ?? NSNull()])
+        var text = PLPy.lower(DocsPy.strip(rawQ))
+        if text.contains("doi.org/") || text.hasPrefix("doi:") {text=Self.doiOf(text)}
+        let q=ZhFold.fold(text)
+        let day=options["day"] ?? "", month=options["month"] ?? "",quality=options["quality"] ?? "",project=options["project"] ?? ""
+        var counts=["new":0,"later":0,"waiting":0,"wanted":0,"ignored":0,"fetched":0,"library":0,"archived":0]
+        var filters=[String](), args=[Any?]()
+        func filter(_ clause:String,_ arg:String) { filters.append(clause);args.append(arg) }
+        if !source.isEmpty {filter("EXISTS (SELECT 1 FROM json_each(i.sources) WHERE value=?)",source)}
+        if !since.isEmpty {filter("published>=?",since)}
+        if !project.isEmpty { _ = try resolvePending(project:project) }
+        if !project.isEmpty {filter("EXISTS (SELECT 1 FROM inbox_links WHERE item=i.id AND project=?)",project)}
+        if !day.isEmpty || !month.isEmpty {
+            let prefix=day.isEmpty ? month : day
+            filters.append("(substr(first_seen,1,?)=? OR EXISTS (SELECT 1 FROM inbox_dates WHERE item=i.id AND substr(day,1,?)=?))")
+            args += [prefix.count,prefix,prefix.count,prefix]
         }
-        let page = Array(out.dropFirst(offset).prefix(limit))
-        return ["state": state, "total": out.count, "offset": offset, "items": page, "counts": counts]
+        switch quality {
+        case "none":filters.append("coalesce(abstract,'')='' AND coalesce(extra,'')<>'unavailable'")
+        case "full":filters.append("coalesce(abstract,'')<>''")
+        case "both":filters.append("coalesce(abstract,'')<>'' AND coalesce(abstract_zh,'')<>''")
+        case "multi":filters.append("EXISTS(SELECT 1 FROM inbox_dates WHERE item=i.id AND day<>substr(first_seen,1,10))")
+        case "check":filters.append("(extra='check' OR lower(i.title) IN ('index','cover','front matter','back matter','table of contents'))")
+        case "filled":filters.append("""
+            coalesce(abstract,'')<>'' AND (extra IN ('filled','unavailable') OR i.state='waiting' OR
+                EXISTS(SELECT 1 FROM inbox_events WHERE item=i.id AND field LIKE 'hit.%' AND json_valid(payload)
+                       AND json_extract(payload,'$.kind')='backfill' AND json_extract(payload,'$.fields.abstract')=i.abstract))
+            """)
+        case "unavailable":filters.append("extra='unavailable' AND coalesce(abstract,'')=''")
+        default:break
+        }
+        let suffix=filters.isEmpty ? "" : " WHERE "+filters.joined(separator:" AND ")
+        let byJournal = options["order"] == "journal"
+        let order = byJournal ? "trim(coalesce(journal,''))='',lower(trim(coalesce(journal,''))),trim(coalesce(journal,''))," : ""
+        var journals = [String:Int]()
+        let fields=q.isEmpty ? (byJournal ? ",journal" : "") : ",authors,journal,abstract,abstract_zh,title_zh"
+        let rows=try db.all("""
+            SELECT i.id,title,doi,year,state,first_seen,coalesce(abstract,'')<>'' AS has_abstract,
+                 max(substr(first_seen,1,10),coalesce((SELECT max(day) FROM inbox_dates WHERE item=i.id),'')) latest\(fields)
+            FROM feed_items i LEFT JOIN inbox_flags x ON i.id=x.item \(suffix)
+            ORDER BY \(order)latest DESC,first_seen DESC,i.id
+            """,args)
+        var matches=[(id:String,library:String?,decision:String)]()
+        for row in rows {
+            if !q.isEmpty {
+                let fields=["title","title_zh","authors","journal","abstract","abstract_zh","doi"].compactMap{row.str($0)}
+                if !PLPy.contains(ZhFold.fold(PLPy.lower(fields.joined(separator:" "))),q){continue}
+            }
+            let st=row.str("state") ?? "new", bucket = st=="waiting" && row.int("has_abstract")==1 ? "new":st
+            let paper=match(.str(row.str("doi") ?? ""),row.str("title") ?? "",row.int("year") ?? 0)
+            let label=paper != nil && !["ignored","fetched"].contains(bucket) ? "library":bucket
+            counts[label,default:0]+=1
+            if state=="all" || state==label {
+                if byJournal { journals[(row.str("journal") ?? "").trimmingCharacters(in:.whitespacesAndNewlines),default:0] += 1 }
+                matches.append((row.str("id") ?? "",paper,bucket))
+            }
+        }
+        let start:Int
+        if limit>0,let id=options["anchor"],let i=matches.firstIndex(where:{$0.id==id}) {start=(i/limit)*limit}
+        else {start=offset}
+        var out=[[String:Any]]()
+        for item in matches.dropFirst(start).prefix(limit) {
+            guard let r=try db.one("SELECT * FROM feed_items WHERE id=?",[item.id]) else {continue}
+            let p=try projection(r)
+            var obj:[String:Any]=["id":item.id,"title":r.str("title") ?? "","year":r.int("year") ?? 0,"state":item.decision,
+                                "sources":Self.ids(r.str("sources")).map{["id":$0,"label":names[$0] ?? ""]},
+                                "state_at":r.str("state_at") as Any? ?? NSNull(),"library_id":item.library as Any? ?? NSNull(),
+                                "days":p.days,"note":p.note,"extra":p.extra,"projects":p.projects,"conflict":p.conflict]
+            if (r.str("abstract") ?? "").isEmpty {
+                obj["checked"] = try db.val("SELECT 1 FROM meta WHERE key=?",["feeds:abstract:"+item.id]) != nil
+            }
+            for name in ["doi","title_zh","abstract_zh","authors","journal","published","abstract","url","oa_url","first_seen"] {obj[name]=r.str(name) ?? ""}
+            out.append(obj)
+        }
+        var result: [String:Any] = ["state":state,"total":matches.count,"offset":start,"items":out,"counts":counts]
+        if byJournal { result["journal_counts"] = journals }
+        return result
     }
-    func mark(_ body: PJ) throws -> Int {
-        guard let st = body.get("state").string, Self.states.contains(st) else { throw ApiError(400, "state 只能是 " + Self.states.joined(separator: "、")) }
-        guard let a = body.get("ids").array, !a.isEmpty, a.count <= 500 else { throw ApiError(400, "ids 必须是列表，1 到 500 个") }
-        let ids = a.compactMap { $0.string }
-        guard ids.count == a.count else { throw ApiError(400, "ids 里必须都是文字") }
+    func mark(_ body:PJ) throws -> Int {
+        var changes=[(String,String)]()
+        if case .obj(let states)=body.get("states") {
+            for (id,v) in states {changes.append((id,v.string ?? ""))}
+        } else if let state=body.get("state").string,let ids=body.get("ids").array {
+            for v in ids {changes.append((v.string ?? "",state))}
+        }
+        guard !changes.isEmpty,changes.count<=500,Set(changes.map{$0.0}).count==changes.count else {throw ApiError(400,"请选择 1 至 500 篇不同文献")}
         return try db.tx {
-            var n = 0
-            for id in ids { n += try db.run("UPDATE feed_items SET state=?, state_at=? WHERE id=?", [st, CoreTime.nowISO(), id]) }
-            return n
+            for (id,to) in changes {
+                guard Self.states.contains(to) || to=="fetched",let row=try db.one("SELECT * FROM feed_items WHERE id=?",[id]) else {throw ApiError(400,"文献或状态无效")}
+                let p=try projection(row)
+                let stored = row.str("state") ?? "new"
+                let current = stored=="waiting" && !(row.str("abstract") ?? "").isEmpty ? "new" : stored
+                if let expected=body.get("expected").get(id).string,expected != current {throw ApiError(409,"选择已在其他设备变更，请刷新后重试")}
+                if to=="waiting",p.extra=="unavailable" || !(row.str("abstract") ?? "").isEmpty {throw ApiError(409,"这篇文章无需等摘要")}
+                let at=SyncTime.now()
+                let e=InboxEvent(kind:"choice",at:at,value:to,parents:p.heads("choice"))
+                try InboxEvent.save(db,id:id,key:"action."+UUID().uuidString,event:e)
+                try db.run("UPDATE feed_items SET state=?,state_at=? WHERE id=?",[to,SyncTime.iso(at),id])
+            }
+            return changes.count
         }
     }
-    func status() throws -> [String: Any] {
+    func status(progressOnly: Bool = false) throws -> [String: Any] {
         let b = busy
-        let c = try items(state: "new", source: "", since: "", q: "", limit: 0, offset: 0)["counts"] ?? [:]
-        return ["running": b.0, "stage": b.1, "last_refresh": try db.one("SELECT value FROM meta WHERE key='feeds:last_refresh'")?.str("value") as Any? ?? NSNull(),
+        let c: Any = progressOnly ? NSNull() : try items(state: "new", source: "", since: "", q: "", limit: 0, offset: 0)["counts"] ?? [:]
+        let report = try db.one("SELECT value FROM meta WHERE key='feeds:report'")?.str("value")
+        return ["report": report.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) } ?? NSNull(), "running": b.0, "stage": b.1, "last_refresh": try db.one("SELECT value FROM meta WHERE key='feeds:last_refresh'")?.str("value") as Any? ?? NSNull(),
                 "sources": try db.one("SELECT count(*) AS n FROM feed_sources")?.int("n") ?? 0, "counts": c]
     }
     // 取回（S5）：下载开放获取的 PDF。只发一个网址请求，不带任何个人信息；不是 PDF（多半是出版社的网页）就如实报告
@@ -371,7 +415,9 @@ final class FeedsCore: @unchecked Sendable {
         // 加入 PDF 的流程只留文件名的最后 80 个字符，过长会把开头的作者姓氏截掉，所以这里先收到 70 个以内
         return Fetching(url: url, name: (stem.isEmpty ? "document" : DocsPy.strip(DocsPy.prefix(stem, 70))) + ".pdf")
     }
-    func fetched(_ id: String) throws { _ = try db.run("UPDATE feed_items SET state='fetched', state_at=? WHERE id=?", [CoreTime.nowISO(), id]) }
+    func fetched(_ id: String) throws {
+        _ = try mark(.obj([("ids",.arr([.str(id)])),("state",.str("fetched"))]))
+    }
 
     // 待取（S5）：想要的里面书库还没有的
     func wantedExport() throws -> [String: Any] {
@@ -385,23 +431,7 @@ final class FeedsCore: @unchecked Sendable {
         return ["count": rows.count, "open_access": oa, "text": lines.joined(separator: "\n")]
     }
 
-    // ---------- 定时（S2）：启动后过一会儿抓一次，之后每 20 小时一次；替身和开发实例不自动抓 ----------
-    func startTimer() {
-        guard !fake, !core.dev || PreviewServices.runningNext else { return }
-        let t = Thread { [weak self] in
-            Thread.sleep(forTimeInterval: 45)
-            while let me = self {
-                let due: Bool = (try? me.core.sync {
-                    guard (try me.db.one("SELECT count(*) AS n FROM feed_sources")?.int("n") ?? 0) > 0 else { return false }
-                    guard let last = try me.db.one("SELECT value FROM meta WHERE key='feeds:last_refresh'")?.str("value"), let d = ISO8601DateFormatter().date(from: last) else { return true }
-                    return Date().timeIntervalSince(d) > 20 * 3_600
-                }) ?? false
-                if due { _ = try? me.refresh(only: nil) }
-                Thread.sleep(forTimeInterval: 1_800)
-            }
-        }
-        t.name = "feeds-timer"; t.stackSize = 1 << 20; t.start()
-    }
+
 }
 
 // 自检用的固定内容：不联网
@@ -422,7 +452,7 @@ enum FeedsFake {
         if url.contains("/authors?search=") { return ok("{\"results\":[{\"id\":\"https://openalex.org/A222\",\"display_name\":\"Ada Tester\"}]}") }
         if url.contains("/works/doi:") { return ok("{\"id\":\"https://openalex.org/W333\",\"display_name\":\"Cited work\"}") }
         if url.contains("api.crossref.org") {
-            return ok("{\"message\":{\"items\":[{\"DOI\":\"10.5555/crossref.1\",\"title\":[\"A Crossref fallback record for fixtures\"],\"author\":[{\"given\":\"Cy\",\"family\":\"Backup\"}],\"container-title\":[\"Journal of Fallbacks\"],\"issued\":{\"date-parts\":[[2026,11,5]]},\"abstract\":\"<jats:p>Fallback <jats:italic>abstract</jats:italic>.</jats:p>\",\"URL\":\"https://doi.org/10.5555/crossref.1\"}]}}")
+            return ok("{\"status\":\"ok\",\"message\":{\"total-results\":1,\"items\":[{\"type\":\"journal-article\",\"DOI\":\"10.5555/crossref.1\",\"title\":[\"A Crossref fallback record for fixtures\"],\"author\":[{\"given\":\"Cy\",\"family\":\"Backup\"}],\"container-title\":[\"Journal of Fallbacks\"],\"issued\":{\"date-parts\":[[2026,11,5]]},\"abstract\":\"<jats:p>Fallback <jats:italic>abstract</jats:italic>.</jats:p>\",\"URL\":\"https://doi.org/10.5555/crossref.1\"}]}}")
         }
         if url.contains("issn:9999-0000") { return .ok(503, Data()) }                                   // 这本期刊 OpenAlex 出错，退到 Crossref
         if url.contains("title_and_abstract.search:%22offline%22") { return .failed("The Internet connection appears to be offline.") }
@@ -446,7 +476,8 @@ public extension CoreRoutes {
     static func registerFeeds(_ b: LocalBackend, _ app: CoreApp) {
         let core = CoreDocs.shared(app)
         let feeds = FeedsCore(app)
-        feeds.startTimer()
+        registerInboxRefresh(b, app, feeds)
+        registerInboxHistory(b, feeds)
         @Sendable func json(_ o: Any) -> BackendResponse {
             var r = BackendResponse.json(200, o)
             r.headers["cache-control"] = "no-store"
@@ -459,22 +490,27 @@ public extension CoreRoutes {
         }
         b.register("DELETE", "feeds/sources/{id}") { req, args in
             let id = args["id"] ?? "", purge = req.query["purge"] == "1"
-            return try core.sync { try feeds.deleteSource(id, purge: purge); return json(["deleted": id]) }
+            return try core.sync { try feeds.unsubscribe(id, purge: purge); return json(["deleted": id]) }
         }
         b.register("POST", "feeds/refresh") { req, _ in
             let body = try req.docsJSON(), only = body.get("source").string
-            if body.get("wait").isTrue { return json(try feeds.refresh(only: only)) }
-            if feeds.busy.0 { throw ApiError(409, "正在更新，请稍候") }
-            Thread.detachNewThread { _ = try? feeds.refresh(only: only) }
+            let retry = body.get("retry").isTrue, abstracts = body.get("abstractOnly").isTrue
+            guard !abstracts || (!retry && only==nil) else { throw ApiError(400,"补查摘要请单独运行") }
+            if body.get("wait").isTrue { return json(try feeds.refresh(only: only, retry: retry, run:body.get("run").string, abstractOnly:abstracts)) }
+            try feeds.start(only: only, retry: retry, run:body.get("run").string, abstractOnly:abstracts)
             return json(["started": true])
         }
-        b.register("GET", "feeds/status") { _, _ in try core.sync { json(try feeds.status()) } }
+        b.register("POST", "feeds/stop") { _, _ in
+            feeds.stop()
+            return json(["stopping": true])
+        }
+        b.register("GET", "feeds/status") { req, _ in try core.sync { json(try feeds.status(progressOnly: req.query["progress"] == "1")) } }
         b.register("GET", "feeds/items") { req, _ in
             let q = req.query
             let since = q["since"] ?? ""
             guard since.isEmpty || since.range(of: "^\\d{4}-\\d{2}-\\d{2}$", options: .regularExpression) != nil else { throw ApiError(400, "since 的格式应为 2026-01-31") }
             let limit = min(200, max(0, Int(q["limit"] ?? "") ?? 50)), offset = max(0, Int(q["offset"] ?? "") ?? 0)
-            return try core.sync { json(try feeds.items(state: q["state"] ?? "new", source: q["source"] ?? "", since: since, q: q["q"] ?? "", limit: limit, offset: offset)) }
+            return try core.sync { json(try feeds.items(state: q["state"] ?? "new", source: q["source"] ?? "", since: since, q: q["q"] ?? "", limit: limit, offset: offset, options: q)) }
         }
         b.register("POST", "feeds/items") { req, _ in
             let body = try req.docsJSON()
@@ -492,7 +528,7 @@ public extension CoreRoutes {
                 out["job"] = job.map { imports.view($0) as Any } ?? NSNull()
                 out["duplicate"] = dup.map { $0 as Any } ?? NSNull()
             }
-            try core.sync { try feeds.fetched(id) }
+            try core.sync { try feeds.fetched(id); _ = try feeds.resolvePending(item:id) }
             return json(out)
         }
         b.register("GET", "feeds/wanted/export") { _, _ in try core.sync { json(try feeds.wantedExport()) } }

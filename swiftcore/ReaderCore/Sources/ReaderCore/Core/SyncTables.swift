@@ -97,12 +97,17 @@ CREATE TABLE IF NOT EXISTS sync_lost(
     }
 
     private static let metaKeys = ["plname:", "sections:", "paperdoc:", "colldoc:"].map { "ROW.key GLOB '\($0)*'" }.joined(separator: " OR ")
+    private static let discovery = ["title","doi","authors","year","journal","published","url","abstract","title_zh","abstract_zh","sources"]
     private static let research =
+        [make("inbox_new", "INSERT", "inbox_events", mark("inbox_events","NEW.item","NEW.field")),
+         make("inbox_updated", "UPDATE", "inbox_events", when:"NEW.payload IS NOT OLD.payload",mark("inbox_events","NEW.item","NEW.field"))] +
         whole("collections", ["kind", "attrs", "rule", "note", "note_updated_at"], "ROW.playlist_id")
         + whole("collection_reviews", ["text", "model", "options", "paper_ids", "sources", "stats", "generated_at"], "ROW.playlist_id")
         + whole("collection_columns", ["question", "cells"], "ROW.playlist_id", "ROW.name")
         + whole("feed_sources", ["value", "kind", "label"], "ROW.id")
         + whole("feed_items", ["state", "state_at"], "ROW.id", when: "ROW.state <> 'new' OR ROW.state_at IS NOT NULL")
+        + [make("feeditem_discover", "INSERT", "feed_items", mark("feed_items","NEW.id","'discovery'")),
+           fields("feed_items", "discovery", discovery)]
     static let triggers: [String] = research +
         [row("docs", "new", "INSERT"), row("docs", "gone", "DELETE"),
          fields("docs", "read", ["read_state", "progress", "progress_reset_at"]), fields("docs", "view", ["last_view", "last_pos", "last_total"]),

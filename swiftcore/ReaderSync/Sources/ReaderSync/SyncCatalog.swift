@@ -176,6 +176,15 @@ public struct SyncCatalog: Sendable {
         ],
         "feed": ["made": one(["kind": .text, "value": .text, "label?": .text, "created?": .time]), "is": gone],
         "feeditem": [
+            "receipt": one(["rows":.count,"at":.time,"actions":.count],param:true),
+            "archive": one(["j": .text]),
+            "hit": one(["j": .text], param: true),
+            "action": one(["j": .text], param: true),
+            "cursor": one(["j": .text]),
+            "days": one(["j": .text]),
+            // 每个命中来源各占一个键，抓取永远不写用户的 state / is。
+            "discovery": one(["created": .time, "seen": .time, "title": .text, "doi?": .text, "authors?": .text, "journal?": .text, "year?": .int,
+                              "published?": .text, "url?": .text, "abstract?": .text, "title_zh?": .text, "abstract_zh?": .text], param: true),
             "state": one(["state": .text, "at": .time, "title?": .text, "doi?": .text, "authors?": .text, "journal?": .text, "year?": .int, "url?": .text,
                           "sources?": .list(.text)]),
             "is": gone,

@@ -362,11 +362,11 @@ struct LibraryHomeView<Reader: View>: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             keyboardVisible = false
         }
-        .task { try? research.load() }
-        .onChange(of: syncState.report?.lastExchange) { _,_ in try? research.load() }
+        .task { research.refresh() }
+        .onChange(of: syncState.report?.lastExchange) { _,_ in research.refresh() }
         .onChange(of: selection) { old, new in
             if new == .search { previousTab = old }
-            if new == .collections { try? research.load() }
+            if new == .collections { research.refresh() }
             showTabBar()
         }
         .onDisappear { tabBarIdle?.cancel() }

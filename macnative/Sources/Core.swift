@@ -18,7 +18,7 @@ enum Core {
     static var next: Bool { PreviewServices.nextBundle }
     static var isolatedBundle: Bool { PreviewServices.previewBundle }
     static var candidate: Bool { PreviewServices.active }
-    static let currentSnapshot = Data("1.3.1".utf8)
+    static let currentSnapshot = Data("1.4.0".utf8)
     static var paid: Bool {
         get { PreviewServices.enabled }
         set {
@@ -78,7 +78,7 @@ enum Core {
         let source = dir.appendingPathComponent("reader.db")
         let folder = dir.appendingPathComponent("backup", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let dst = folder.appendingPathComponent("reader_1.3前_\(UUID().uuidString).db")
+        let dst = folder.appendingPathComponent("reader_1.4前_\(UUID().uuidString).db")
         let failure = ApiError(500, "未能完整备份或校验旧资料库。请检查磁盘空间并退出旧版后重试。")
         var src: OpaquePointer?, out: OpaquePointer?
         defer { sqlite3_close(src); sqlite3_close(out) }

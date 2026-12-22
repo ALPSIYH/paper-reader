@@ -140,7 +140,7 @@ enum ReaderEntry {
             print("PASS reader inspector metadata first, contents, notes, ask")
             try await InstallCheck.verify(dir, peers: peers)
             try Core.snapshot(dir)
-            guard (try fm.contentsOfDirectory(atPath:dir.appendingPathComponent("backup").path)).contains(where: { $0.hasPrefix("reader_1.3前_") }) else { throw CocoaError(.fileWriteUnknown) }
+            guard (try fm.contentsOfDirectory(atPath:dir.appendingPathComponent("backup").path)).contains(where: { $0.hasPrefix("reader_1.4前_") }) else { throw CocoaError(.fileWriteUnknown) }
             print("PASS backup")
         } catch {
             print("Startup verification failed: \(error.localizedDescription)")
@@ -164,7 +164,7 @@ struct PaperReaderMacApp: App {
 
     var body: some Scene {
         let _ = ReaderPhaseTrace.enabled ? ReaderPhaseTrace.mark("app.scene") : ()
-        Window(Core.next ? "文献阅读器 Open" : Core.dev ? "文献阅读器 · Mac 1.3 预览" : "文献阅读器", id: "main") {
+        Window(Core.next ? "文献阅读器 Open" : Core.dev ? "文献阅读器 · Mac 1.4 预览" : "文献阅读器", id: "main") {
             RootView(layout: layout).environmentObject(store).environmentObject(layout).environmentObject(player).environmentObject(jobs).environmentObject(flags).environmentObject(ratings)
                 .sheet(isPresented: $finding) { CiteFinder(isPresented: $finding).environmentObject(store) }
                 .sheet(isPresented: $findingNotes) { NoteFinder(isPresented: $findingNotes).environmentObject(store) }
@@ -504,6 +504,7 @@ private struct RootColumnLayout<Sidebar: View, PaperList: View, Reader: View>: V
 }
 
 struct RootView: View {
+    @State private var inboxFocused = false
     @EnvironmentObject var store: Store
     let layout: Layout
     @EnvironmentObject var jobs: Jobs
@@ -512,7 +513,7 @@ struct RootView: View {
 
     var body: some View {
         let _ = ReaderPhaseTrace.enabled ? ReaderPhaseTrace.mark("root.body", flag: layout.showSidebar) : ()
-        RootColumnLayout(layout: layout, deskOnly: store.onDesk && store.wideDesk) {
+        RootColumnLayout(layout: layout, deskOnly: (store.onDesk && store.wideDesk) || (store.source == .inbox && inboxFocused)) {
             SidebarView(source: $store.source)
         } paperList: {
             if store.source == .inbox { InboxListView() }
@@ -540,11 +541,13 @@ struct RootView: View {
             .animation(.easeInOut(duration: 0.2), value: jobs.notice)
         }
         // 窗口自身的标题是「分组｜名称」，只在调度中心和窗口菜单里出现；工具栏上不显示（清单名在文献列表顶部）
+        .onReceive(Inbox.shared.$presentation) { inboxFocused = $0 == .focus }
         .navigationTitle(store.windowTitle)
         .toolbar(removing: .title)
         .toolbar {
             ToolbarItemGroup(placement: .navigation) {
                 ListToggle()
+                if store.source == .inbox { InboxPresentationPicker() }
             }
             // 没有打开文献时工具栏上只有搜索框；打开着时搜索框由阅读页排在它那一排按钮里（检查器开关的左边）
             if store.selection == nil || store.source == .inbox {

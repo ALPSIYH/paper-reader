@@ -2,8 +2,9 @@
 <h1 align="center">Paper Reader · 文献阅读器</h1>
 <p align="center"><strong>一款用于整理文献、建立研究计划、翻译和阅读论文的开源工具。</strong></p>
 <p align="center">macOS　·　iOS　·　iPadOS　　|　　Swift　·　MIT</p>
-<p align="center"><a href="https://github.com/ALPSIYH/paper-reader/releases/tag/v1.3.3">获取源码 1.3.3</a>　·　<a href="https://github.com/ALPSIYH/paper-reader/releases/download/v1.3.3/Dawn-Notes.zip">下载演示书库</a>　·　<a href="macnative/ReaderGuide.txt">Mac 使用说明</a>　·　<a href="docs/Development.md">编译与测试</a>　·　<a href="docs/English.md">English</a></p>
+<p align="center"><a href="https://github.com/ALPSIYH/paper-reader/releases/tag/v1.4.0">获取源码 1.4.0</a>　·　<a href="https://github.com/ALPSIYH/paper-reader/releases/download/v1.4.0/Dawn-Notes.zip">下载演示书库</a>　·　<a href="macnative/ReaderGuide.txt">Mac 使用说明</a>　·　<a href="docs/Development.md">编译与测试</a>　·　<a href="docs/English.md">English</a></p>
 
+- **期刊收件箱**　手动查新，按刊筛选论文，补查缺失的英文摘要，把选中的题录加入项目。
 - **文献整理**　导入 PDF，按主题和项目归类，用年份、标签和研究方法筛选文献。
 - **研究计划**　新建项目，写下研究计划，关联文献主题，设置目标期刊并记录进展。
 - **翻译与阅读**　将英文论文译成中文，逐段对照原文和译文。阅读时可以高亮、记笔记、查看原始 PDF 或选句朗读。
@@ -12,6 +13,14 @@
 ![Mac 版左侧是同一主题的文献，中间是中英对照稿，右侧是与原文关联的笔记。](docs/screens/mac-notes.png)
 
 <p align="center"><sub>Mac 版 · 主题文献、双语阅读稿与笔记。截图使用虚构文献和示例记录。</sub></p>
+
+## 期刊收件箱
+
+在「收件箱」的「管理来源」里添加期刊。印刷版和电子版的 ISSN 可以放在一起，用逗号隔开。点「立即更新」后，应用分别按出版、在线发表和登记日期查询 Crossref，再按 DOI 合并。遇到限流时，可以从更新记录继续补查未完成的部分。
+
+Mac 可以并排看清单和摘要，也可以切到「专注」或「按刊」。手机上先浏览原题，点开文章再看原摘要和已有译文。把文章标为「想读」「稍后」或「略过」，以后可以按收录日期回到当时的清单。「加入项目」先保存题录，有唯一匹配的 DOI 时关联书库中的文献。
+
+选择「只补查摘要」会检查历史记录里的空白，按刊源和 DOI 查询 Crossref、OpenAlex、支持的期刊 RSS 或出版方摘要页。应用核对题名、DOI 和文本完整性，只填空白，保留已有译文。未能核实的内容留待下次补查。这个操作不会下载 PDF、调用付费翻译或推进期刊检索日期。
 
 ## 主题与项目
 
@@ -75,7 +84,7 @@ zsh macnative/build.sh
 
 脚本在本机构建和签名，自动执行安装检查，最后打印 ZIP 路径。在同一目录打开「文献阅读器 Open.app」。
 
-- **试读截图里的文献**　解压[演示书库](https://github.com/ALPSIYH/paper-reader/releases/download/v1.3.3/Dawn-Notes.zip)，首次引导时点「选择 Paper Library…」，选中包含 `papers` 的 `Dawn-Notes` 文件夹，按提示重启。也可从「设置 → 文件与数据 → 更换书库」进入。
+- **试读截图里的文献**　解压[演示书库](https://github.com/ALPSIYH/paper-reader/releases/download/v1.4.0/Dawn-Notes.zip)，首次引导时点「选择 Paper Library…」，选中包含 `papers` 的 `Dawn-Notes` 文件夹，按提示重启。也可从「设置 → 文件与数据 → 更换书库」进入。
 - **读自己的 PDF**　首次引导时可选「稍后再说」。完成引导后按 ⌘O，选择「只导入原件」。也可在「更换书库」中选普通 PDF 文件夹。
 
 开源版使用独立的应用标识、钥匙串服务和本机目录 `~/Library/Application Support/PaperReader-Open`。构建脚本不会覆盖已安装的应用。
@@ -94,11 +103,11 @@ Mac 和 iPhone 共用 [ReaderCore](swiftcore/ReaderCore) 与 [ReaderSync](swiftc
 2. Mac 在「设置 → 同步」选择个人 iCloud 云盘中的一个独立父目录。应用会在其中创建 `PaperReader-Open-Sync`。
 3. 手机上在「设置 → 同步 → 连接 Mac」选择刚创建的子目录。等待下载后，分别执行「立即同步」。给演示文献加一条笔记，再从另一台设备核对。
 
-同步目录可以包含进度、高亮、笔记、PDF 批注、问答、清单、研究资料等。阅读稿和音频可按需共享。原始 PDF、单机私人导入和 API 密钥不会由此开关写入同步目录。不要把同步目录公开或放入代码仓库。合并重要资料前请先备份。
+同步目录可以包含进度、高亮、笔记、PDF 批注、问答、清单、研究资料、收件箱题录与摘要、筛选决定和初筛笔记等。阅读稿和音频可按需共享。原始 PDF、单机私人导入和 API 密钥不会由此开关写入同步目录。不要把同步目录公开或放入代码仓库。合并重要资料前请先备份。
 
 ## 联网、费用与隐私
 
-模型和语音服务由使用者自行配置。在线 OCR 可能发送页面图像，翻译、速读、朗读和问答可能发送文献内容或提问，语音输入可能发送录音。订阅刷新会访问外部站点。服务商可能留存数据并计费，请勿发送未经许可的材料。
+模型和语音服务由使用者自行配置。在线 OCR 可能发送页面图像，翻译、速读、朗读和问答可能发送文献内容或提问，语音输入可能发送录音。手动更新和摘要补查会向相应站点发送刊号、检索词或 DOI。服务商可能留存数据并计费，请勿发送未经许可的材料。
 
 Mac 版的付费服务需在「设置 → 通用」为本次运行开启。手机端单独管理密钥和服务设置。问答中的远程图片需主动点开，避免在查看回答时自动访问外部图片地址。
 

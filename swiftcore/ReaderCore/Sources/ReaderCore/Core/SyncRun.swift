@@ -267,7 +267,7 @@ final class SyncRunner: @unchecked Sendable {
         // 暂停之后马上继续的，状态又是 on，单看状态挡不住这一条旧线程。
         // 处理脏行出错只把它自己往后推，不连累读入与写出，也不每几秒记一次同样的错
         func step(dirty: Bool = false, _ body: () throws -> Void) -> Bool {
-            do { try check(); try body(); return true }
+            do { try check(); try autoreleasepool { try body() }; return true }
             catch is Stop { return false }
             catch {
                 // A detached worker must not overwrite a later session's status after reconnect.

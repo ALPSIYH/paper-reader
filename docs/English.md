@@ -4,8 +4,9 @@
 
 macOS · iOS · iPadOS · Swift · MIT
 
-[Source release 1.3.3](https://github.com/ALPSIYH/paper-reader/releases/tag/v1.3.3) · [Sample library](https://github.com/ALPSIYH/paper-reader/releases/download/v1.3.3/Dawn-Notes.zip) · [中文](../README.md) · [Build and test](Development.md)
+[Source release 1.4.0](https://github.com/ALPSIYH/paper-reader/releases/tag/v1.4.0) · [Sample library](https://github.com/ALPSIYH/paper-reader/releases/download/v1.4.0/Dawn-Notes.zip) · [中文](../README.md) · [Build and test](Development.md)
 
+- **Journal inbox** — Check journals on demand, review abstracts, and add selected records to a project.
 - **Library** — Import PDFs, group papers by topic or project, and filter by year, tag or research method.
 - **Research projects** — Write a research plan, link topics, set a target journal and keep a dated progress log.
 - **Translation and reading** — Translate English papers into Chinese and read each paragraph with its translation. Highlight passages, take notes, open the original PDF or start narration from a sentence.
@@ -14,6 +15,14 @@ macOS · iOS · iPadOS · Swift · MIT
 ![Papers in a topic, bilingual text and notes linked to passages in the Mac app.](screens/mac-notes.png)
 
 *The interface is primarily in Chinese. Screenshots use fictional papers and sample records.*
+
+## Journal inbox
+
+Add a journal in 收件箱 → 管理来源. Enter its print and online ISSNs together, separated by a comma. Choose 立即更新 to check Crossref by publication date, online publication date and registration date. The app groups matching DOIs and records which queries finished, so you can retry incomplete journals.
+
+On Mac, review the list and abstract side by side, focus on a single article or browse by journal. On iPhone, tap a title to open the abstract and any existing translation. Revisit an earlier list by the day you received it, or add a record to a project before you have the PDF.
+
+Choose 只补查摘要 to look up missing abstracts in the inbox and its history. Depending on the journal and DOI, the app checks Crossref, OpenAlex, supported publisher feeds and public abstract pages. It checks the DOI, title and text before filling a blank. Existing abstracts and translations stay in place. This action leaves journal search dates alone and runs without downloading PDFs or calling a translation service.
 
 ## Topics and projects
 
@@ -68,7 +77,7 @@ This is a personal source release for people who want to build it themselves. Up
 
 On macOS 26 or later with Xcode installed, run `zsh macnative/build.sh` at the repository root. Open the locally signed app next to the ZIP printed at the end. Use ⌘O to import a PDF, or select a PDF folder in settings. The app stores its database under `~/Library/Application Support/PaperReader-Open`.
 
-To reproduce the example, unzip [Dawn Notes](https://github.com/ALPSIYH/paper-reader/releases/download/v1.3.3/Dawn-Notes.zip). Choose the folder containing `papers` via **选择 Paper Library…** and restart the app. [Step-by-step guide](Dawn-Notes)
+To reproduce the example, unzip [Dawn Notes](https://github.com/ALPSIYH/paper-reader/releases/download/v1.4.0/Dawn-Notes.zip). Choose the folder containing `papers` via **选择 Paper Library…** and restart the app. [Step-by-step guide](Dawn-Notes)
 
 ## iPhone and iPad
 
@@ -78,8 +87,8 @@ Open `ios/PaperReader.xcodeproj` in Xcode with the iOS 27 SDK. Select **PaperRea
 
 The Mac and iOS apps share [ReaderCore](../swiftcore/ReaderCore) and [ReaderSync](../swiftcore/ReaderSync). A regular PDF folder works for local reading. Optional sync requires a shared, structured Paper Library with consistent paper IDs on both devices. See the [sample layout](../ios/Resources/DemoLibrary). Choose a separate, private iCloud Drive parent folder on the Mac and select its `PaperReader-Open-Sync` child folder on iOS. Check a sample annotation in both directions before using your own library.
 
-Sync may write notes, highlights, questions, project records and optionally manuscripts or audio to iCloud. The sync switch excludes original PDFs and service credentials. Storing a separate library in iCloud Drive can still upload the PDFs in it. Keep backups and keep personal files out of this repository.
+Sync may write notes, highlights, questions, project records, inbox metadata, abstracts, screening decisions and optionally manuscripts or audio to iCloud. The sync switch excludes original PDFs and service credentials. Storing a separate library in iCloud Drive can still upload the PDFs in it. Keep backups and keep personal files out of this repository.
 
-Online recognition, translation, summaries, speech and Q&A can send content to providers you configure and incur charges. Feed refreshes contact external sites. Check scans, figures and numbers against the original document.
+Online recognition, translation, summaries, speech and Q&A can send content to providers you configure and incur charges. Manual inbox updates and abstract lookups send relevant journal identifiers, search terms or DOIs to external services. Check scans, figures and numbers against the original document.
 
 [Build and test commands](Development.md) · [MIT license](../LICENSE) · [Third-party notices](../ThirdParty/NOTICES.txt)

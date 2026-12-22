@@ -101,8 +101,7 @@ struct MobileResearchView: View {
         .sheet(item:$editor) { edit in
             MobileResearchEditor(edit:edit) { kind = $0 }.environmentObject(model)
         }
-        .task { model.refresh(); await model.recent() }
-        .onChange(of:sync.report?.lastExchange) { model.refresh() }
+        .task { await model.recent() }
         .onChange(of:sync.connected) { model.refresh() }
         .refreshable {
             if sync.connected { sync.requestRefresh(manual:true); await sync.waitForProgress() }

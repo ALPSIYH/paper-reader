@@ -194,8 +194,192 @@ extension ResearchCandidate {
     }
 }
 
+enum InboxFolder: String, CaseIterable, Identifiable {
+    case new, wanted, later, waiting, history, ignored, fetched, archived
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .new: return "待筛"
+        case .wanted: return "想读"
+        case .later: return "稍后"
+        case .waiting: return "等摘要"
+        case .ignored: return "已略过"
+        case .fetched: return "取回记录"
+        case .history: return "全部历史"
+        case .archived: return "仅存档"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .new: return "tray"
+        case .wanted: return "bookmark"
+        case .later: return "clock"
+        case .waiting: return "hourglass"
+        case .ignored: return "archivebox"
+        case .fetched: return "arrow.down.doc"
+        case .history: return "clock.arrow.circlepath"
+        case .archived: return "tray.full"
+        }
+    }
+}
+
+enum InboxAvailability: String, CaseIterable, Identifiable {
+    case all = "全部资料", abstract = "有摘要", missing = "缺摘要", bilingual = "双语摘要", filled = "后补摘要"
+    case unavailable = "未提供摘要", repeated = "跨日收录", flagged = "待核对", notes = "有笔记", conflict = "两端有分歧"
+    var id: String { rawValue }
+    func accepts(_ row: ResearchCandidate) -> Bool {
+        switch self {
+        case .all: return true
+        case .abstract: return !row.abstract.isEmpty
+        case .missing: return row.abstract.isEmpty && row.extra != "unavailable"
+        case .bilingual: return !row.abstract.isEmpty && !row.abstractZh.isEmpty
+        case .filled: return row.extra == "filled"
+        case .unavailable: return row.extra == "unavailable"
+        case .repeated: return row.days.count > 1
+        case .flagged: return row.extra == "check"
+        case .notes: return !row.note.isEmpty
+        case .conflict: return row.conflict
+        }
+    }
+}
+
+struct InboxFilter: Equatable {
+    var folder = InboxFolder.new
+    var availability = InboxAvailability.all
+    var source = "", journal = "", search = "", month = "", day = ""
+
+    var restricts: Bool {
+        availability != .all || !source.isEmpty || !journal.isEmpty || !search.researchTrim.isEmpty || !month.isEmpty || !day.isEmpty
+    }
+    var defaultQueue: Bool { folder == .new && !restricts }
+    func matches(_ row: ResearchCandidate) -> Bool {
+        (folder == .history || row.decision == folder.rawValue)
+        && availability.accepts(row)
+        && (source.isEmpty || row.sources.contains(source))
+        && (journal.isEmpty || row.journal == journal)
+        && (day.isEmpty || row.days.contains(day))
+        && (month.isEmpty || row.days.contains { $0.hasPrefix(month) })
+    }
+    func results(in data: ResearchSnapshot) -> [ResearchCandidate] {
+        let query = Self.canonical(search)
+        if query.hasPrefix("10."), query.contains("/") {
+            let exact = data.candidates.filter { Self.canonical($0.doi) == query && matches($0) }
+            if !exact.isEmpty { return exact }
+        }
+        let terms = query.split(whereSeparator: \.isWhitespace).map(String.init)
+        return data.candidates.filter { row in
+            guard matches(row) else { return false }
+            if terms.isEmpty { return true }
+            let text = [row.title, row.titleZh, row.doi, row.authors, row.journal, row.note].joined(separator:" ")
+            return terms.allSatisfy { text.localizedStandardContains($0) }
+        }
+    }
+    static func canonical(_ doi: String) -> String {
+        let value = doi.researchTrim.lowercased()
+        for prefix in ["https://doi.org/", "http://doi.org/", "https://dx.doi.org/", "http://dx.doi.org/", "doi:"] where value.hasPrefix(prefix) {
+            return String(value.dropFirst(prefix.count)).researchTrim
+        }
+        return value
+    }
+}
+
+/// A session holds the order of the articles at entry. New arrivals cannot
+/// displace the current paper. Eligibility is checked again before moving.
+struct InboxQueue: Identifiable, Hashable {
+    var id: String
+    var ids: [String]
+    init(_ first: ResearchCandidate, rows: [ResearchCandidate]) {
+        id = first.id; ids = rows.map(\.id)
+    }
+    func next(_ from: String, forward: Bool, in data: ResearchSnapshot, filter: InboxFilter?) -> String? {
+        guard let current = ids.firstIndex(of:from) else { return nil }
+        let step = forward ? 1 : -1
+        var i = current + step
+        while ids.indices.contains(i) {
+            if let row = data.candidate(ids[i]), filter?.matches(row) != false { return row.id }
+            i += step
+        }
+        return nil
+    }
+}
+
+/// Do not infer that a matching title is the same work, or that a private
+/// import is part of the shared library. Ambiguous DOIs remain candidates.
+struct InboxLibrary {
+    private var byDOI = [String:LibraryPaper]()
+    private var byID = [String:LibraryPaper]()
+    private var downloads = [String:String]()
+    private static func key(_ device: String) -> String { "reader.inbox.pdf." + device }
+    static func remember(_ paper: LibraryPaper, for row: ResearchCandidate, device: String) {
+        let key = Self.key(device)
+        var downloads = UserDefaults.standard.dictionary(forKey:key) as? [String:String] ?? [:]
+        downloads[row.id] = paper.id
+        UserDefaults.standard.set(downloads,forKey:key)
+    }
+    init(_ papers: [LibraryPaper]) {
+        if let engine = MobileIntelligence.researchEngine {
+            downloads = UserDefaults.standard.dictionary(forKey:Self.key(engine.device)) as? [String:String] ?? [:]
+            let ids = Set(downloads.values)
+            for paper in papers where ids.contains(paper.id) { byID[paper.id] = paper }
+        }
+        var repeated = Set<String>()
+        for paper in papers where !paper.isLocal && !MobileSyncLink.isImportID(paper.id) {
+            let doi = InboxFilter.canonical(paper.doi ?? "")
+            guard doi.hasPrefix("10."),doi.contains("/") else { continue }
+            if byDOI[doi] != nil { repeated.insert(doi) }
+            byDOI[doi] = paper
+        }
+        for key in repeated { byDOI.removeValue(forKey:key) }
+    }
+    func match(_ row: ResearchCandidate) -> LibraryPaper? {
+        byDOI[InboxFilter.canonical(row.doi)] ?? downloads[row.id].flatMap { byID[$0] }
+    }
+}
+
 struct ResearchSnapshot {
     var info = [String: ResearchItem](), feeds = [ResearchFeed](), candidates = [ResearchCandidate]()
+    var cursor = ""
+    private(set) var days = [String]()
+    private(set) var journals = [String]()
+    private(set) var monthly = [String:Int]()
+    private(set) var daily = [String:Int]()
+    private var positions = [String:Int]()
+    func candidate(_ id: String) -> ResearchCandidate? {
+        guard let i = positions[id],candidates.indices.contains(i) else { return nil }
+        return candidates[i]
+    }
+    mutating func replace(_ candidate: ResearchCandidate) {
+        if let i = positions[candidate.id],candidates[i].days == candidate.days,candidates[i].journal == candidate.journal {
+            candidates[i] = candidate
+            return
+        }
+        if let i = positions[candidate.id] { candidates[i] = candidate }
+        else { candidates.append(candidate) }
+        indexInbox(archiveDays:days)
+    }
+    mutating func indexInbox(archiveDays: [String]) {
+        var dates = Set(archiveDays)
+        var titles = Set<String>()
+        positions.removeAll(keepingCapacity:true)
+        monthly.removeAll(keepingCapacity:true)
+        daily.removeAll(keepingCapacity:true)
+        candidates.sort {
+            if $0.seen != $1.seen { return $0.seen > $1.seen }
+            if $0.abstract.isEmpty != $1.abstract.isEmpty { return !$0.abstract.isEmpty }
+            return $0.id < $1.id
+        }
+        for (i,row) in candidates.enumerated() {
+            positions[row.id] = i
+            if !row.journal.isEmpty { titles.insert(row.journal) }
+            let hits = Set(row.days)
+            for day in hits { daily[day, default:0] += 1 }
+            for month in Set(hits.map { String($0.prefix(7)) }) { monthly[month,default:0] += 1 }
+            dates.formUnion(hits)
+        }
+        journals = titles.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        days = dates.sorted(by:>)
+    }
+
     init() {}
     init(_ store: SyncStore, cached: [ResearchCandidate]) throws {
         let view = try SyncView(store)
@@ -208,17 +392,9 @@ struct ResearchSnapshot {
             if try store.get(SyncKey("feed",id,"is"))?.val["on"]?.int != 0, let f = ResearchFeed(id:id, payload:item.record.val) { feeds.append(f) }
         }
         feeds.sort { $0.label.localizedStandardCompare($1.label) == .orderedAscending }
-        let ids = Set(feeds.map(\.id))
-        let cache = Dictionary(cached.map { ($0.id,$0) }, uniquingKeysWith: { first,_ in first })
-        var chosen = Set<String>()
-        let records = try store.items(c:"feeditem",f:"state").sorted { $0.record.stamp > $1.record.stamp }
-        for item in records {
-            let id = item.record.key.k
-            if try store.get(SyncKey("feeditem",id,"is"))?.val["on"]?.int == 0 { continue }
-            candidates.append(ResearchCandidate(id:id,value:item.record.val,abstract:cache[id]?.abstract ?? "", oa:cache[id]?.oa ?? ""))
-            chosen.insert(id)
-        }
-        candidates += cached.filter { !chosen.contains($0.id) && !ids.isDisjoint(with:$0.sources) }
+        candidates = try ResearchCatalog.candidates(store, feeds:feeds, cached:cached)
+        cursor = try ResearchCatalog.cursor(store)
+        indexInbox(archiveDays:try ResearchCatalog.archiveDays(store))
     }
 }
 
